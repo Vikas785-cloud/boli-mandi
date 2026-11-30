@@ -32,8 +32,7 @@
   // Session permission & reuse tracking to prevent repeated browser mic prompts
   let cachedPermissionState = 'unknown'; // 'unknown' | 'prompt' | 'granted' | 'denied'
   let permissionWatcherBound = false;
-  let micWarmupDone = false;
-  let persistentMicStream = null;
+  let micPermissionGranted = false;
   let warmupPromise = null;
   let confirmedStartInSession = false;
   let consecutiveSilenceRestarts = 0;
@@ -51,20 +50,7 @@
   }
 
   function releaseMicWarmup() {
-    if (persistentMicStream && typeof persistentMicStream.getTracks === 'function') {
-      try {
-        persistentMicStream.getTracks().forEach((track) => track.stop());
-      } catch (_) {
-        // ignore
-      }
-    }
-    persistentMicStream = null;
-    micWarmupDone = false;
-  }
-
-  function hasLiveWarmupStream() {
-    if (!persistentMicStream || typeof persistentMicStream.getTracks !== 'function') return false;
-    return persistentMicStream.getTracks().some((t) => t.readyState === 'live');
+    micPermissionGranted = false;
   }
 
   async function queryMicPermissionState() {
@@ -76,12 +62,17 @@
       const status = await perms.query({ name: 'microphone' });
       if (status && status.state) {
         cachedPermissionState = status.state;
+        if (cachedPermissionState === 'granted') {
+          micPermissionGranted = true;
+        }
         if (!permissionWatcherBound) {
           permissionWatcherBound = true;
           status.onchange = () => {
             cachedPermissionState = status.state || cachedPermissionState;
-            if (cachedPermissionState === 'denied') {
-              releaseMicWarmup();
+            if (cachedPermissionState === 'granted') {
+              micPermissionGranted = true;
+            } else if (cachedPermissionState === 'denied') {
+              micPermissionGranted = false;
               shouldKeepListening = false;
             }
           };
@@ -97,8 +88,7 @@
   function canFastStartSync() {
     const hasGetUserMedia = Boolean(global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === 'function');
     if (!hasGetUserMedia) return true;
-    if (cachedPermissionState === 'granted') return true;
-    if (micWarmupDone && (!persistentMicStream || hasLiveWarmupStream())) return true;
+    if (cachedPermissionState === 'granted' || micPermissionGranted) return true;
     return false;
   }
 
@@ -107,8 +97,7 @@
       return { ok: false, state: 'unsupported', message: getUnsupportedReasonMessage() };
     }
 
-    // On file:// pages Chrome may hide mediaDevices/permissions persistence while webkitSpeechRecognition still works directly:
-    // allow SpeechRecognition to run natively rather than pre-blocking, and only advise localhost/HTTPS if SpeechRecognition actually rejects.
+    // On file:// pages Chrome may hide mediaDevices/permissions persistence while webkitSpeechRecognition still works directly
     const mediaDevices = global.navigator && global.navigator.mediaDevices;
     if (isInsecureOriginForMic() && (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function')) {
       return { ok: true, state: 'direct' };
@@ -116,19 +105,16 @@
 
     const permState = await queryMicPermissionState();
     if (permState === 'denied') {
+      micPermissionGranted = false;
       return {
         ok: false,
         state: 'denied',
-        message: 'Mic permission denied. Click the lock/mic icon in Chrome/Edge address bar to allow microphone access.'
+        message: 'Mic permission denied. Click Allow on the microphone/lock icon in your browser address bar.'
       };
     }
-    if (permState === 'granted') {
-      micWarmupDone = true;
+    if (permState === 'granted' || micPermissionGranted) {
+      micPermissionGranted = true;
       return { ok: true, state: 'granted' };
-    }
-
-    if (micWarmupDone && (!persistentMicStream || hasLiveWarmupStream())) {
-      return { ok: true, state: cachedPermissionState };
     }
 
     if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
@@ -138,38 +124,27 @@
     if (!warmupPromise) {
       warmupPromise = mediaDevices.getUserMedia({ audio: true })
         .then(async (stream) => {
-          micWarmupDone = true;
-          const postState = await queryMicPermissionState();
-          if (postState === 'granted') {
-            // Permission is persistently granted for this origin; close warmup stream cleanly so tab mic dot does not linger when idle
-            try {
-              stream.getTracks().forEach((track) => track.stop());
-            } catch (_) {
-              // ignore
-            }
-            persistentMicStream = null;
-            return { ok: true, state: 'granted' };
-          }
-          // Ephemeral ("Allow this time") / WebView permission: hold muted stream during tab session so SpeechRecognition never re-prompts
+          // Immediately release hardware tracks after verifying microphone permission
           try {
-            stream.getTracks().forEach((track) => {
-              track.enabled = false;
-            });
+            if (stream && typeof stream.getTracks === 'function') {
+              stream.getTracks().forEach((t) => t.stop());
+            }
           } catch (_) {
             // ignore
           }
-          persistentMicStream = stream;
-          return { ok: true, state: postState || 'prompt' };
+          micPermissionGranted = true;
+          const postState = await queryMicPermissionState();
+          return { ok: true, state: postState === 'granted' ? 'granted' : 'prompt' };
         })
         .catch((err) => {
           const name = String(err?.name || '');
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
             cachedPermissionState = 'denied';
-            micWarmupDone = false;
+            micPermissionGranted = false;
             return {
               ok: false,
               state: 'denied',
-              message: 'Mic permission denied. Click the lock/mic icon in Chrome/Edge address bar to allow microphone access.'
+              message: 'Mic permission denied. Click Allow on the microphone/lock icon in your browser address bar.'
             };
           }
           if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
@@ -179,8 +154,7 @@
               message: 'No microphone detected on this device. Connect a mic or use the editable text box.'
             };
           }
-          // NotReadableError / AbortError in exclusive audio drivers: fall back directly to SpeechRecognition
-          micWarmupDone = true;
+          micPermissionGranted = true;
           return { ok: true, state: cachedPermissionState, fallbackToSpeech: true };
         })
         .finally(() => {
@@ -276,10 +250,10 @@
 
   function canAutoRestartMic() {
     if (!shouldKeepListening || pausedForTts) return false;
-    if (cachedPermissionState === 'denied' || cachedPermissionState === 'prompt' && !micWarmupDone) {
+    if (cachedPermissionState === 'denied' || (cachedPermissionState === 'prompt' && !micPermissionGranted)) {
       return false;
     }
-    return cachedPermissionState === 'granted' || micWarmupDone || confirmedStartInSession;
+    return cachedPermissionState === 'granted' || micPermissionGranted || confirmedStartInSession;
   }
 
   function launchRecognition(opts, forceRecreate) {
@@ -315,6 +289,7 @@
         }
         isListening = true;
         confirmedStartInSession = true;
+        micPermissionGranted = true;
         if (cachedPermissionState === 'unknown') {
           cachedPermissionState = 'granted';
         }
@@ -352,7 +327,7 @@
       recognition.onerror = (event) => {
         const code = event?.error || 'unknown';
 
-        if ((code === 'language-not-supported' || code === 'service-not-allowed') && opts.lang === 'hi-IN' && !fallbackAttempted && (cachedPermissionState === 'granted' || confirmedStartInSession || micWarmupDone)) {
+        if (code === 'language-not-supported' && opts.lang === 'hi-IN' && !fallbackAttempted && (cachedPermissionState === 'granted' || confirmedStartInSession || micPermissionGranted)) {
           fallbackAttempted = true;
           currentLang = 'en-IN';
           opts.lang = 'en-IN';
@@ -379,15 +354,13 @@
         shouldKeepListening = false;
         isListening = false;
         let msg = 'Microphone error (' + code + '). You can type or click a 1-Click Sample Command.';
-        if (code === 'not-allowed' || code === 'permission-denied') {
+        if (code === 'not-allowed' || code === 'permission-denied' || code === 'service-not-allowed') {
           cachedPermissionState = 'denied';
           confirmedStartInSession = false;
           releaseMicWarmup();
           msg = isInsecureOriginForMic()
-            ? 'Mic blocked because page is not served on http://localhost:3000 or HTTPS. Run "node server.js" and open http://localhost:3000.'
-            : 'Mic permission denied. Click the lock/mic icon in Chrome/Edge address bar to allow microphone access.';
-        } else if (code === 'service-not-allowed') {
-          msg = 'Speech recognition service is blocked in this browser profile/context. Try standard Chrome or Edge at http://localhost:3000.';
+            ? 'Microphone access blocked. Click Allow in your browser address bar, or open http://localhost:3000 (or HTTPS) so permissions stay allowed.'
+            : 'Microphone permission denied. Please click Allow on the microphone/lock icon in your browser address bar.';
         } else if (code === 'no-speech') {
           if (opts.onEnd) opts.onEnd(accumulatedFinal);
           return;
@@ -745,6 +718,7 @@
     ensureMicPermission,
     canFastStartSync,
     releaseMicWarmup,
+    isMicPermissionGranted: () => micPermissionGranted,
     getCachedPermissionState: () => cachedPermissionState,
     startListening,
     stopListening,

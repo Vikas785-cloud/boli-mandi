@@ -1749,11 +1749,12 @@ test('W14: Speech reuses a single recognition instance and requests mic permissi
     require('../js/speech.js');
     const FreshSpeech = globalThis.BoliMandi.Speech;
 
-    // 1. First permission request calls getUserMedia ONCE (and holds muted stream because permState is ephemeral 'prompt')
+    // 1. First permission request calls getUserMedia ONCE and immediately releases stream tracks + caches micPermissionGranted
     const p1 = await FreshSpeech.ensureMicPermission();
     assert.strictEqual(p1.ok, true);
     assert.strictEqual(getUserMediaCalls, 1);
-    assert.strictEqual(track.enabled, false, 'Ephemeral warmup stream mutes track to keep session permission active without idle audio capture');
+    assert.strictEqual(track.stopped, true, 'Temporary getUserMedia stream tracks must stop immediately to release hardware');
+    assert.strictEqual(FreshSpeech.isMicPermissionGranted(), true);
     assert.strictEqual(FreshSpeech.canFastStartSync(), true);
 
     // 2. Subsequent ensureMicPermission checks MUST NOT call getUserMedia again!
@@ -1761,7 +1762,7 @@ test('W14: Speech reuses a single recognition instance and requests mic permissi
     const p3 = await FreshSpeech.ensureMicPermission();
     assert.strictEqual(p2.ok, true);
     assert.strictEqual(p3.ok, true);
-    assert.strictEqual(getUserMediaCalls, 1, 'getUserMedia must only be requested once while session stream is warm');
+    assert.strictEqual(getUserMediaCalls, 1, 'getUserMedia must only be requested once per session');
 
     // 3. Single VoiceManager -> pauseForTTS -> resumeAfterTTS -> next VoiceManager reuses ONE SpeechRecognition instance
     const mgr1 = new FreshSpeech.VoiceManager({ lang: 'hi-IN' });
@@ -1777,9 +1778,9 @@ test('W14: Speech reuses a single recognition instance and requests mic permissi
     assert.strictEqual(ctorCalls, 1, 'SpeechRecognition constructor must be reused instead of spawning new instances on every turn');
     assert.ok(startCalls >= 3);
 
-    // 4. Clean up warmup stream when releasing
+    // 4. Releasing session resets cached flag cleanly
     FreshSpeech.releaseMicWarmup();
-    assert.strictEqual(track.stopped, true);
+    assert.strictEqual(FreshSpeech.isMicPermissionGranted(), false);
   } finally {
     if (prevStd === undefined) delete globalThis.SpeechRecognition;
     else globalThis.SpeechRecognition = prevStd;
@@ -1868,6 +1869,14 @@ test('W16: Supported SpeechRecognition on file:// is not pre-blocked by ensureMi
     assert.strictEqual(mgr.start(), true);
     assert.strictEqual(mgr.listening, true);
     mgr.stop();
+
+    // Verify top banner shows on file:// inside app.js
+    const harness = mountMockAppUi();
+    try {
+      assert.strictEqual(harness.mockElements.get('fileProtocolBanner').classList.contains('d-none'), false);
+    } finally {
+      harness.cleanup();
+    }
   } finally {
     globalThis.location = prevLoc;
     globalThis.isSecureContext = prevSec;

@@ -21,9 +21,13 @@ Then open **http://localhost:3000** in Chrome, Edge, or Brave.
 
 ### Option 2: Direct Browser / Zero Setup
 - **Direct file:** Open [index.html](index.html) directly in Chrome, Edge, or Brave for full offline billing, stock board, khata, and printed receipts.
-- **Local HTTP for live Web Speech mic:** For persistent browser microphone permissions on desktop Chrome/Edge, you can also run:
+- **Local HTTP for persistent microphone permissions:** Run either:
   ```bash
   node server.js
+  ```
+  or:
+  ```bash
+  python -m http.server 3000
   ```
   and open **http://localhost:3000**.
 

@@ -113,6 +113,9 @@
     headerAccountBar: document.getElementById('headerAccountBar'),
     activeShopBadge: document.getElementById('activeShopBadge'),
     logoutBtn: document.getElementById('logoutBtn'),
+    fileProtocolBanner: document.getElementById('fileProtocolBanner'),
+    fileProtocolBannerText: document.getElementById('fileProtocolBannerText'),
+    fileProtocolDismissBtn: document.getElementById('fileProtocolDismissBtn'),
 
     // Auth Screen & 4-Step Guided Voice Wizard
     authScreen: document.getElementById('authScreen'),
@@ -577,7 +580,8 @@
       delete_confirm_btn: '🗑️ हाँ, हमेशा के लिए हटाएं (Yes, Permanently Delete)',
       logout_modal_title: 'Confirm Logout (लॉगआउट पुष्टि)',
       logout_stay_btn: 'रुकें (Stay Logged In)',
-      logout_confirm_btn: '🔄 हाँ, लॉगआउट करें (Yes, Log Out)'
+      logout_confirm_btn: '🔄 हाँ, लॉगआउट करें (Yes, Log Out)',
+      file_tip_banner: '💡 सुझाव: http://localhost:3000 (या HTTPS) पर खोलें ताकि ब्राउज़र माइक्रोफ़ोन अनुमति को हमेशा याद रखे।'
     },
     en: {
       brand_title: '🌾 Boli-Mandi',
@@ -779,7 +783,8 @@
       delete_confirm_btn: '🗑️ Yes, Permanently Delete (हाँ, हटाएं)',
       logout_modal_title: 'Confirm Logout (लॉगआउट पुष्टि)',
       logout_stay_btn: 'Stay Logged In (रुकें)',
-      logout_confirm_btn: '🔄 Yes, Log Out (लॉगआउट करें)'
+      logout_confirm_btn: '🔄 Yes, Log Out (लॉगआउट करें)',
+      file_tip_banner: 'Tip: Open on http://localhost:3000 (or HTTPS) so your browser remembers microphone permission permanently.'
     }
   };
 
@@ -2323,6 +2328,10 @@
   }
 
   function bindEvents() {
+    el.fileProtocolDismissBtn?.addEventListener('click', () => {
+      el.fileProtocolBanner?.classList.add('d-none');
+    });
+
     // Auth language toggles (full Hindi <-> English UI translation)
     el.authLangHiBtn?.addEventListener('click', () => setUiLanguage('hi'));
     el.authLangEnBtn?.addEventListener('click', () => setUiLanguage('en'));
@@ -2954,10 +2963,23 @@
   // Startup Initialization
   // ---------------------------------------------------------------------------
 
+  function checkFileProtocolBanner() {
+    if (!el.fileProtocolBanner) return;
+    let isFile = false;
+    try {
+      const loc = typeof window !== 'undefined' ? window.location : root.location;
+      isFile = Boolean(loc && loc.protocol === 'file:');
+    } catch (_err) {
+      isFile = false;
+    }
+    el.fileProtocolBanner.classList.toggle('d-none', !isFile);
+  }
+
   function init() {
     initVoiceManagers();
     bindEvents();
     applyTranslations();
+    checkFileProtocolBanner();
 
     const active = Storage.getActiveAccount();
     if (active) {
