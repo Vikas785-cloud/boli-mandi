@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boli-Mandi — Pitch Deck (A4 Landscape)</title>
+  <style>
+    :root {
+      --bm-green: #1b5e20;
+      --bm-green-dark: #144317;
+      --bm-green-soft: #e8f5e9;
+      --bm-amber: #d97706;
+      --bm-amber-soft: #fffbeb;
+      --bm-slate: #0f172a;
+      --bm-muted: #475569;
+      --bm-border: #cbd5e1;
+      --bm-bg: #eef2f6;
+      --bm-card: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", Arial, sans-serif;
+      color: var(--bm-slate);
+      background: var(--bm-bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bm-green-dark);
+      color: #ffffff;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    .deck-toolbar-title {
+      font-weight: 800;
+      font-size: 0.98rem;
+    }
+
+    .deck-toolbar-hint {
+      font-size: 0.85rem;
+      color: #dcfce7;
+    }
+
+    .deck-print-btn {
+      background: #f59e0b;
+      color: #111827;
+      border: none;
+      border-radius: 0.5rem;
+      padding: 0.5rem 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+
+    .deck-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    .slide {
+      width: 297mm;
+      height: 210mm;
+      background: #ffffff;
+      border-radius: 6px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+      padding: 15mm 18mm 13mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .slide:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    /* Slide 1 Hero Accent */
+    .slide-cover {
+      background: linear-gradient(135deg, #0f3d16 0%, #1b5e20 55%, #166534 100%);
+      color: #ffffff;
+    }
+
+    .slide-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 4.5mm;
+      margin-bottom: 5mm;
+    }
+
+    .slide-cover .slide-top-bar {
+      border-bottom-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .slide-kicker {
+      display: inline-block;
+      font-size: 10pt;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--bm-green);
+      background: var(--bm-green-soft);
+      border: 1px solid #bbf7d0;
+      padding: 2mm 4.5mm;
+      border-radius: 999px;
+    }
+
+    .slide-cover .slide-kicker {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #fef3c7;
+    }
+
+    .slide-brand-mini {
+      font-weight: 800;
+      font-size: 11pt;
+      color: var(--bm-muted);
+    }
+
+    .slide-cover .slide-brand-mini {
+      color: #dcfce7;
+    }
+
+    h1.cover-title {
+      margin: 5mm 0 3mm;
+      font-size: 40pt;
+      line-height: 1.08;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .cover-subtitle {
+      font-size: 17pt;
+      line-height: 1.38;
+      color: #dcfce7;
+      max-width: 225mm;
+      margin: 0 0 6mm;
+      font-weight: 500;
+    }
+
+    .cover-meta-pill {
+      display: inline-block;
+      background: rgba(15, 23, 42, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 6px;
+      padding: 2.5mm 5mm;
+      font-size: 11pt;
+      font-weight: 700;
+      color: #fde68a;
+      margin-bottom: 6mm;
+    }
+
+    .cover-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5mm;
+      margin-top: 4mm;
+    }
+
+    .cover-card {
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 8px;
+      padding: 4.5mm;
+    }
+
+    .cover-card strong {
+      display: block;
+      font-size: 12pt;
+      margin-bottom: 2mm;
+      color: #fef3c7;
+    }
+
+    .cover-card p {
+      margin: 0;
+      font-size: 10pt;
+      line-height: 1.4;
+      color: #f0fdf4;
+    }
+
+    h2.slide-title {
+      margin: 0 0 2mm;
+      font-size: 23pt;
+      line-height: 1.15;
+      font-weight: 800;
+      color: var(--bm-green-dark);
+    }
+
+    .slide-lead {
+      margin: 0 0 5.5mm;
+      font-size: 11.5pt;
+      color: var(--bm-muted);
+      line-height: 1.4;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7mm;
+      flex: 1;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5.5mm;
+      flex: 1;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4.5mm;
+    }
+
+    .panel {
+      background: #f8fafc;
+      border: 1.5px solid var(--bm-border);
+      border-radius: 8px;
+      padding: 5mm 5.5mm;
+      display: flex;
+      flex-direction: column;
+      gap: 2.5mm;
+    }
+
+    .panel.is-green {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    .panel.is-amber {
+      background: #fffbeb;
+      border-color: #fcd34d;
+    }
+
+    .panel.is-blue {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 13pt;
+      font-weight: 800;
+      color: var(--bm-green-dark);
+    }
+
+    .panel.is-amber .panel-title {
+      color: #92400e;
+    }
+
+    .panel.is-blue .panel-title {
+      color: #1e40af;
+    }
+
+    .clean-list {
+      margin: 0;
+      padding-left: 4.8mm;
+      display: flex;
+      flex-direction: column;
+      gap: 2.4mm;
+      font-size: 10.6pt;
+      line-height: 1.42;
+      color: #1e293b;
+    }
+
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4mm;
+      margin-top: 4.5mm;
+    }
+
+    .stat-box {
+      background: var(--bm-green-dark);
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 3.8mm 3.5mm;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 16pt;
+      font-weight: 900;
+      color: #fde68a;
+      line-height: 1.15;
+    }
+
+    .stat-lbl {
+      font-size: 8.8pt;
+      line-height: 1.28;
+      color: #e2e8f0;
+      margin-top: 1.5mm;
+      font-weight: 600;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2.5mm;
+      margin-top: 1.5mm;
+    }
+
+    .tech-pill {
+      font-size: 9.2pt;
+      font-weight: 700;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      border-radius: 999px;
+      padding: 1.2mm 3.2mm;
+    }
+
+    .phase-tag {
+      display: inline-block;
+      font-size: 9pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 1mm 3mm;
+      border-radius: 999px;
+      background: var(--bm-green);
+      color: #ffffff;
+      align-self: flex-start;
+    }
+
+    .phase-tag.is-amber {
+      background: var(--bm-amber);
+    }
+
+    .phase-tag.is-blue {
+      background: #1d4ed8;
+    }
+
+    .slide-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 3mm;
+      margin-top: 4mm;
+      font-size: 9.2pt;
+      color: var(--bm-muted);
+      font-weight: 600;
+    }
+
+    .slide-cover .slide-footer {
+      border-top-color: rgba(255, 255, 255, 0.22);
+      color: #dcfce7;
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .deck-container {
+        padding: 0;
+        gap: 0;
+      }
+
+      .slide {
+        border-radius: 0;
+        box-shadow: none;
+        width: 297mm;
+        height: 210mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-toolbar no-print">
+    <div>
+      <div class="deck-toolbar-title">🌾 Boli-Mandi Pitch Deck — Print / PDF Ready (5 A4 Landscape Slides)</div>
+      <div class="deck-toolbar-hint">Press <strong>Ctrl + P</strong> → Destination: <strong>Save as PDF</strong> → Enable <strong>Background graphics</strong></div>
+    </div>
+    <button type="button" class="deck-print-btn" onclick="window.print()">🖨️ Save as PDF / Print</button>
+  </div>
+
+  <main class="deck-container">
+    <!-- SLIDE 1: TITLE -->
+    <section class="slide slide-cover">
+      <div>
+        <div class="slide-top-bar">
+          <span class="slide-kicker">Theme: Livelihoods and Small Business</span>
+          <span class="slide-brand-mini">Boli-Mandi • Pitch Deck</span>
+        </div>
+
+        <h1 class="cover-title">🌾 Boli-Mandi</h1>
+        <p class="cover-subtitle">
+          Voice-First Billing, Category Stock &amp; Digital Khata for Small Businesses
+        </p>
+
+        <div class="cover-meta-pill">
+          Team / Builder: [Your Name / Team Name] &nbsp;|&nbsp; Live Demo: http://localhost:3000 &nbsp;|&nbsp; 100% Offline-Ready &amp; Zero API Keys
+        </div>
+
+        <div class="cover-grid">
+          <div class="cover-card">
+            <strong>🗣️ 4-Step Voice Sign-In</strong>
+            <p>Guided Hindi Q&amp;A creates isolated shop accounts with Owner, Shop, Business Mode, and 4-digit PIN.</p>
+          </div>
+          <div class="cover-card">
+            <strong>🧾 Zero-Click Voice Billing</strong>
+            <p>Hindi, Hinglish, and English voice turns straight into clean sequential bills (Bill #1, #2, #3) with audio read-back.</p>
+          </div>
+          <div class="cover-card">
+            <strong>📦 Auto-Deduct Stock Board</strong>
+            <p>Update inventory by voice ("tomato 5 kg, potato 6 kg") while saved bills auto-deduct sold quantities live.</p>
+          </div>
+          <div class="cover-card">
+            <strong>📊 Party Khata &amp; EOD Hisab</strong>
+            <p>Instant customer credit lookup, WhatsApp receipts, and End-of-Day Total / Udhaar / Paid bill breakdowns.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Boli-Mandi — Empowering India’s Informal Markets by Voice</span>
+        <span>Slide 1 of 5</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: 1. PROBLEM & SOLUTION -->
+    <section class="slide">
+      <div>
+        <div class="slide-top-bar">
+          <span class="slide-kicker">1. Problem &amp; Solution</span>
+          <span class="slide-brand-mini">🌾 Boli-Mandi</span>
+        </div>
+        <h2 class="slide-title">Turning Noisy Market Speech into Clean Bills, Stock &amp; Khata</h2>
+        <p class="slide-lead">
+          Small merchants lose hours and money every week because typing-first billing software does not fit fast, hands-busy market counters.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel is-amber">
+          <h3 class="panel-title">Who Has the Problem &amp; Daily Pain Points</h3>
+          <ul class="clean-list">
+            <li><strong>Who:</strong> Street &amp; stall vegetable vendors, neighborhood kirana shops, village milk collection dairies, and agricultural mandi commission agents.</li>
+            <li><strong>Typing Impossible at the Counter:</strong> Hands are busy weighing produce, pouring milk, packing groceries, or negotiating rates in noisy markets.</li>
+            <li><strong>Mental Math &amp; Mixed-Unit Errors:</strong> Frequent mistakes converting <em>Kg, Gram, Dozen, Liter, Quintal, Bori</em>, tare weight, and FAT/SNF milk pricing under rush.</li>
+            <li><strong>Lost Paper Parchis &amp; Forgotten Udhaar:</strong> Torn paper slips and scattered notebooks leave daily credit (*udhaar*) uncollected and profit invisible.</li>
+            <li><strong>Blind Inventory:</strong> Merchants realize key items finished only after losing a customer sale.</li>
+          </ul>
+        </div>
+
+        <div class="panel is-green">
+          <h3 class="panel-title">How Boli-Mandi Solves It End-to-End</h3>
+          <ul class="clean-list">
+            <li><strong>4-Step Voice Login Wizard:</strong> Asks Name, Shop Name, Business Type, and PIN aloud in Hindi—isolating each shop cleanly on the device.</li>
+            <li><strong>Zero-Click Voice Parchi:</strong> Speak <em>"Seema ne 2 kilo tamatar 30 ke rate aur 3 kilo aloo 20 ke rate liya"</em> to build an itemized sequential bill (<strong>Bill #1, #2, #3</strong>) with Hindi voice read-back.</li>
+            <li><strong>Voice Stock &amp; Auto-Deduction:</strong> Speak stock updates directly; every saved bill automatically subtracts sold quantities (Hindi &amp; English name matching) and flags Low/Finished stock.</li>
+            <li><strong>1-Click Khata &amp; EOD Hisab:</strong> Tracks customer <em>udhaar</em>, generates WhatsApp Parchi receipts, and summarizes Total, Udhaar, and Paid bills for the day.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Built specifically for low-friction Hindi, Hinglish, and English voice workflows</span>
+        <span>Slide 2 of 5</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: 2. WHO IT IS FOR -->
+    <section class="slide">
+      <div>
+        <div class="slide-top-bar">
+          <span class="slide-kicker">2. Who It Is For</span>
+          <span class="slide-brand-mini">🌾 Boli-Mandi</span>
+        </div>
+        <h2 class="slide-title">4 Built-In Business Modes Serving India’s Massive MSME Economy</h2>
+        <p class="slide-lead">
+          Zero cross-business clutter: selecting a business type tailors placeholders, voice examples, units, categories, and default stock exclusively to that trade.
+        </p>
+      </div>
+
+      <div class="grid-4">
+        <div class="panel is-green">
+          <h3 class="panel-title">🥬 Sabzi &amp; Fruit Vendors</h3>
+          <ul class="clean-list">
+            <li>Pre-seeded with Tomato, Potato, Onion, Cauliflower, Apple, and Banana.</li>
+            <li>Categories: <em>Sabzi, Phal (Fruits), Hari Sabzi</em> • Units: <em>Kg, Gram, Dozen, Dhari, Crate, Gaddi</em>.</li>
+          </ul>
+        </div>
+
+        <div class="panel is-blue">
+          <h3 class="panel-title">🏪 Kirana &amp; General Stores</h3>
+          <ul class="clean-list">
+            <li>Pre-seeded with Wheat Flour (Aata), Basmati Rice, Toor Dal, Sugar, Mustard Oil, and Tea.</li>
+            <li>Mixed unit billing (<em>Kg, Packet, Liter, Box</em>) + optional per-bill Udhaar tracking.</li>
+          </ul>
+        </div>
+
+        <div class="panel">
+          <h3 class="panel-title">🥛 Milk Dairies &amp; Collection Centers</h3>
+          <ul class="clean-list">
+            <li>Buffalo Milk, Cow Milk, Paneer, Desi Ghee, Curd with Morning/Evening shifts.</li>
+            <li>Built-in <strong>FAT / SNF / CLR</strong> formula pricing engine for accurate farmer payouts.</li>
+          </ul>
+        </div>
+
+        <div class="panel is-amber">
+          <h3 class="panel-title">🌾 Agricultural Mandi Agents</h3>
+          <ul class="clean-list">
+            <li>Wheat, Mustard, Cotton, Pearl Millet (Bajra), Cumin with <em>Quintal &amp; Bori</em> units.</li>
+            <li>Handles bag counts, tare weight, <em>Hammali / Tulai</em> deductions, and Party Khata recovery.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat-box">
+          <div class="stat-val">63M+</div>
+          <div class="stat-lbl">Indian MSMEs</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val">12M+</div>
+          <div class="stat-lbl">Kirana &amp; Retail Shops</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val">10M+</div>
+          <div class="stat-lbl">Fruit &amp; Veg Vendors</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val">7,000+</div>
+          <div class="stat-lbl">APMC Agri Mandis</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val">190,000+</div>
+          <div class="stat-lbl">Village Dairy Co-ops</div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>100% isolated multi-shop accounts with bilingual Hindi ↔ English UI toggle</span>
+        <span>Slide 3 of 5</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: 3. WHAT IT DEPENDS ON -->
+    <section class="slide">
+      <div>
+        <div class="slide-top-bar">
+          <span class="slide-kicker">3. What It Depends On</span>
+          <span class="slide-brand-mini">🌾 Boli-Mandi</span>
+        </div>
+        <h2 class="slide-title">Zero-Key Browser Architecture with Zero Vendor Lock-In</h2>
+        <p class="slide-lead">
+          Designed so every bill, stock deduction, and khata calculation happens deterministically on the user’s own device—never gated by cloud APIs or subscriptions.
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div class="panel is-green">
+          <h3 class="panel-title">Core Runtime Stack</h3>
+          <ul class="clean-list">
+            <li><strong>Pure Vanilla Front-End:</strong> HTML5, CSS3, and modular ES6+ JavaScript (zero React/Bootstrap/CDN bloat).</li>
+            <li><strong>Browser Storage:</strong> Offline-first <code>localStorage</code> with isolated per-shop ledger, stock, sequence, and rate namespaces.</li>
+            <li><strong>Deterministic Parser Engine:</strong> Custom Devanagari + Hinglish rule parser (~132 unit tests) requiring zero LLM calls.</li>
+            <li><strong>Docker Ready:</strong> Serves cleanly via <code>nginx:alpine</code> on port <code>3000</code> or direct <code>index.html</code>.</li>
+          </ul>
+          <div class="badge-row">
+            <span class="tech-pill">HTML5 / CSS3 / ES6+</span>
+            <span class="tech-pill">localStorage</span>
+            <span class="tech-pill">nginx:alpine</span>
+          </div>
+        </div>
+
+        <div class="panel is-blue">
+          <h3 class="panel-title">Speech &amp; Engineering Tools</h3>
+          <ul class="clean-list">
+            <li><strong>Web Speech API:</strong> Uses native browser <code>SpeechRecognition</code> (<code>hi-IN</code> / <code>en-IN</code>) with automatic permission reuse and single-instance management.</li>
+            <li><strong>Voice Read-Back:</strong> Native browser <code>speechSynthesis</code> reads out Parchi totals, Wizard steps, and End-of-Day Hisab aloud in Hindi.</li>
+            <li><strong>Development Workflow:</strong> Built using <strong>Wispr Flow</strong> during development for fast voice-driven coding, testing, and iteration.</li>
+          </ul>
+          <div class="badge-row">
+            <span class="tech-pill">Web Speech API</span>
+            <span class="tech-pill">Wispr Flow (Dev)</span>
+            <span class="tech-pill">Node Test Suite</span>
+          </div>
+        </div>
+
+        <div class="panel is-amber">
+          <h3 class="panel-title">Zero Lock-In / Failure Resilience</h3>
+          <ul class="clean-list">
+            <li><strong>Zero Paid API Dependency:</strong> Requires no paid keys or metered cloud tokens; optional LLM parser keys default to empty and are never required.</li>
+            <li><strong>If Cloud Speech Fails or Goes Offline:</strong> Users seamlessly switch to editable live transcript boxes, 1-Click business scenario chips, or quick inline bill/stock forms.</li>
+            <li><strong>Data Portability:</strong> One-click CSV ledger export ensures merchants always own their financial history.</li>
+          </ul>
+          <div class="badge-row">
+            <span class="tech-pill">Zero API Cost</span>
+            <span class="tech-pill">Offline Fallback</span>
+            <span class="tech-pill">CSV Ownership</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Verified by 132 deterministic parser tests + 83 integration &amp; resilience tests</span>
+        <span>Slide 4 of 5</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: 4. LAUNCH PLAN -->
+    <section class="slide">
+      <div>
+        <div class="slide-top-bar">
+          <span class="slide-kicker">4. Launch Plan</span>
+          <span class="slide-brand-mini">🌾 Boli-Mandi</span>
+        </div>
+        <h2 class="slide-title">Hyper-Local Ground Pilot → Viral WhatsApp Receipts → Co-Op Scale</h2>
+        <p class="slide-lead">
+          A practical 3-phase rollout built around trust at local mandis, organic merchant word-of-mouth, and sustainable optional SaaS revenue.
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div class="panel is-green">
+          <span class="phase-tag">Phase 1 • Days 1–30</span>
+          <h3 class="panel-title">50-Merchant Pilot in Jaipur &amp; Pali</h3>
+          <ul class="clean-list">
+            <li>Onboard <strong>50 active merchants</strong> across sabzi mandis, kirana lanes, and dairy booths in <strong>Jaipur and Pali (Rajasthan)</strong>.</li>
+            <li>Hands-on 5-minute setup using the 4-Step Guided Hindi Voice Wizard on merchants’ existing Android phones &amp; Chrome browsers.</li>
+            <li>Capture real regional dialect vocabulary (Marwari/Rajasthani commodities, local unit slang, noisy counter phrasing) to expand parser coverage weekly.</li>
+            <li><strong>Success Metric:</strong> Daily active billing retention &ge; 60% by Week 4.</li>
+          </ul>
+        </div>
+
+        <div class="panel is-blue">
+          <span class="phase-tag is-blue">Phase 2 • Months 2–4</span>
+          <h3 class="panel-title">Viral Customer WhatsApp Parchi Loop</h3>
+          <ul class="clean-list">
+            <li>Every merchant bill shared via <strong>WhatsApp Digital Parchi</strong> delivers a clean, itemized bill link directly to customers, farmers, and wholesale suppliers.</li>
+            <li>Recipients—many of whom are fellow sub-vendors and farmers—discover Boli-Mandi organically when settling accounts.</li>
+            <li>1-Click Demo Businesses &amp; zero-install browser access let neighboring shopkeepers try their exact trade mode in under 15 seconds.</li>
+            <li><strong>Success Metric:</strong> Near-zero Customer Acquisition Cost via merchant-to-merchant referrals.</li>
+          </ul>
+        </div>
+
+        <div class="panel is-amber">
+          <span class="phase-tag is-amber">Phase 3 • Months 5–12</span>
+          <h3 class="panel-title">Dairy Unions, FPOs &amp; ₹99/Mo Pro</h3>
+          <ul class="clean-list">
+            <li><strong>Distribution Partnerships:</strong> Co-distribute with regional <strong>Dairy Unions, APMC trade associations, and FPOs</strong> (Farmer Producer Organizations).</li>
+            <li><strong>Core App Free Forever:</strong> Local voice billing, stock board, and on-device khata remain 100% free with zero ads.</li>
+            <li><strong>Optional ₹99/Month Pro Tier:</strong> Encrypted multi-device cloud sync, automated WhatsApp <em>udhaar</em> payment reminders, and monthly accountant-ready GST/ledger summaries.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Boli-Mandi • Built for Real Indian Shopkeepers, Ready to Deploy Today</span>
+        <span>Slide 5 of 5</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

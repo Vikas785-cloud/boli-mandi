@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Boli-Mandi — Voice-first Hindi and English billing, category stock board, party khata ledger, and end-of-day hisab operating system." />
+  <title>Boli-Mandi — Voice Billing, Stock &amp; Digital Khata</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Navbar -->
+  <header class="bm-navbar no-print">
+    <div class="bm-navbar-inner">
+      <div>
+        <div class="bm-brand-title" data-i18n="brand_title">🌾 Boli-Mandi</div>
+        <div class="bm-brand-sub" data-i18n="brand_sub">Smart Voice Parchi, Stock &amp; Digital Khata</div>
+      </div>
+
+      <div id="headerStatsPill" class="bm-stats-pill d-none">
+        <div class="bm-stat-item">
+          <span class="bm-stat-label" data-i18n="header_day_vol">Selected Day Vol</span>
+          <span id="kpiTodayVol" class="bm-stat-val font-mono-num">₹0</span>
+        </div>
+        <div class="bm-stat-divider"></div>
+        <div class="bm-stat-item">
+          <span class="bm-stat-label" data-i18n="header_week_vol">This Week</span>
+          <span id="kpiWeekVol" class="bm-stat-val font-mono-num">₹0</span>
+        </div>
+        <div class="bm-stat-divider"></div>
+        <div class="bm-stat-item">
+          <span class="bm-stat-label" data-i18n="header_total_udhaar">Total Udhaar</span>
+          <span id="kpiTotalUdhaar" class="bm-stat-val is-amber font-mono-num">₹0</span>
+        </div>
+      </div>
+
+      <div id="headerAccountBar" class="bm-account-bar d-none">
+        <span id="activeShopBadge" class="bm-account-pill">🏪 Shop • Owner</span>
+        <button id="logoutBtn" type="button" class="bm-btn-nav" data-i18n="logout_btn">🔄 Switch / Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 1. VOICE-FIRST SHOP SIGN-IN / 4-STEP GUIDED VOICE WIZARD -->
+  <section id="authScreen" class="bm-auth-shell no-print">
+    <div class="bm-auth-card">
+      <!-- Left Showcase Panel: Value Prop + 4 One-Click Demo Login Cards -->
+      <div class="bm-auth-showcase">
+        <div>
+          <span class="bm-auth-kicker" data-i18n="auth_kicker">🎙️ Voice-First • 100% Offline • Zero API Keys</span>
+          <h1 data-i18n="auth_hero_title">Apni Dukan Boli-Mandi Par Kholo</h1>
+          <p class="bm-auth-lead" data-i18n="auth_hero_lead">
+            Bolkar Bill banao, Category Stock Board aur har customer ka Digital Khata aur Din Bhar ka Hisab ek saath sambhalein.
+          </p>
+
+          <div class="bm-auth-highlights">
+            <div class="bm-highlight-chip">
+              <strong data-i18n="hl_voice_title">🗣️ 4-Step Voice Login</strong>
+              <span data-i18n="hl_voice_sub">Guided Hindi Q&amp;A setup</span>
+            </div>
+            <div class="bm-highlight-chip">
+              <strong data-i18n="hl_stock_title">📦 Category Stock Board</strong>
+              <span data-i18n="hl_stock_sub">Voice update &amp; auto-deduct</span>
+            </div>
+            <div class="bm-highlight-chip">
+              <strong data-i18n="hl_bill_title">🧾 Clean Sequential Bills</strong>
+              <span data-i18n="hl_bill_sub">Bill #1, #2, #3 + Udhaar</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="bm-demo-section-title" data-i18n="demo_title">⚡ 1-Click Instant Demo Businesses</div>
+          <div class="bm-demo-section-sub" data-i18n="demo_sub">Har dukaan ka alag Khata Ledger, alag Category Stock aur alag Voice Units active honge:</div>
+
+          <div class="bm-demo-grid">
+            <button id="demoVegBtn" type="button" class="bm-demo-btn is-veg" data-demo-biz="vegetable">
+              <span data-i18n="demo_veg_title">🥬 Sabzi Bhandar</span>
+              <small data-i18n="demo_veg_sub">Vikas Sabzi Bhandar • Tomato, Potato, Onion, Apple</small>
+            </button>
+            <button id="demoKiranaBtn" type="button" class="bm-demo-btn is-kirana" data-demo-biz="kirana">
+              <span data-i18n="demo_kirana_title">🏪 Kirana Store</span>
+              <small data-i18n="demo_kirana_sub">Sharma Kirana Store • Aata, Rice, Dal, Tea</small>
+            </button>
+            <button id="demoDairyBtn" type="button" class="bm-demo-btn is-dairy" data-demo-biz="dairy">
+              <span data-i18n="demo_dairy_title">🥛 Milk Dairy</span>
+              <small data-i18n="demo_dairy_sub">Kesar Dudh Dairy • Milk FAT/SNF, Paneer, Ghee</small>
+            </button>
+            <button id="demoMandiBtn" type="button" class="bm-demo-btn is-mandi" data-demo-biz="mandi">
+              <span data-i18n="demo_mandi_title">🌾 Anaj Mandi</span>
+              <small data-i18n="demo_mandi_sub">Gopal Krishi Mandi • Gehu, Sarso, Kapas, Jeera</small>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Portal Panel: 4-Step Guided Voice Q&A Wizard + Saved Shops -->
+      <div class="bm-auth-portal">
+        <div>
+          <div class="bm-auth-portal-head">
+            <div class="bm-auth-portal-title" data-i18n="wizard_portal_title">🔐 4-Step Guided Voice Login / Sign-Up</div>
+            <div class="bm-lang-toggle">
+              <button id="authLangHiBtn" type="button" class="active" data-i18n="lang_hi_btn">Hindi (hi-IN)</button>
+              <button id="authLangEnBtn" type="button" data-i18n="lang_en_btn">English (en-IN)</button>
+            </div>
+          </div>
+
+          <!-- Step Progress Pills -->
+          <div id="authWizardSteps" class="bm-wizard-steps" aria-label="Voice Registration Progress">
+            <button id="authStepPill1" type="button" class="bm-wizard-step-pill is-active" data-wizard-step="1" data-i18n="step_pill_1">1. नाम</button>
+            <button id="authStepPill2" type="button" class="bm-wizard-step-pill" data-wizard-step="2" data-i18n="step_pill_2">2. दुकान</button>
+            <button id="authStepPill3" type="button" class="bm-wizard-step-pill" data-wizard-step="3" data-i18n="step_pill_3">3. काम</button>
+            <button id="authStepPill4" type="button" class="bm-wizard-step-pill" data-wizard-step="4" data-i18n="step_pill_4">4. पिन</button>
+          </div>
+
+          <div class="bm-auth-voice-box">
+            <div id="authWizardProgressPill" class="bm-wizard-progress-badge">Step 1 of 4 • नाम</div>
+            <div id="authWizardQuestion" class="bm-wizard-question">“Apna naam boliye”</div>
+
+            <div id="authMicWrapper" class="mic-wrapper" style="margin:0.55rem auto 0.45rem; width:84px; height:84px;">
+              <div class="mic-wave mic-wave-1"></div>
+              <div class="mic-wave mic-wave-2"></div>
+              <button id="authMicBtn" type="button" class="mic-btn bm-auth-mic-btn" style="width:74px; height:74px;" aria-label="Voice Sign-Up or Login Mic">
+                <span style="font-size:1.3rem;">🎙️</span>
+                <span style="font-size:0.6rem; font-weight:800;" data-i18n="mic_boliye">BOLIYE</span>
+              </button>
+            </div>
+            <div id="authMicStatus" style="font-weight:700; font-size:0.82rem; color:#92400e;" data-i18n="auth_mic_idle">Tap Mic to Start Guided Voice Q&amp;A</div>
+
+            <!-- Step 3 Quick Tap Choices (shown on Step 3) -->
+            <div id="authBizChoices" class="bm-sample-chips d-none" style="margin-top:0.55rem;">
+              <button type="button" class="auth-biz-chip" data-biz-choice="Sabzi" data-i18n="biz_chip_veg">🥬 Sabzi</button>
+              <button type="button" class="auth-biz-chip" data-biz-choice="Kirana" data-i18n="biz_chip_kirana">🏪 Kirana</button>
+              <button type="button" class="auth-biz-chip" data-biz-choice="Dairy" data-i18n="biz_chip_dairy">🥛 Dairy</button>
+              <button type="button" class="auth-biz-chip" data-biz-choice="Mandi" data-i18n="biz_chip_mandi">🌾 Mandi</button>
+            </div>
+          </div>
+
+          <div style="margin-top:0.75rem;">
+            <label for="authVoiceInput" class="bm-field-label" data-i18n="wizard_answer_label">Current Step Answer (Voice or Type)</label>
+            <div style="display:flex; gap:0.45rem;">
+              <input id="authVoiceInput" type="text" class="bm-input" placeholder="Answer current question..." data-i18n-placeholder="wizard_answer_ph" />
+              <button id="authVoiceNextBtn" type="button" class="bm-btn bm-btn-amber bm-btn-sm" data-i18n="wizard_next_btn">Next →</button>
+              <button id="authWizardResetBtn" type="button" class="bm-btn btn-outline-muted bm-btn-sm" title="Restart Wizard">↺</button>
+            </div>
+          </div>
+
+          <div id="authAlertBox" class="bm-alert d-none"></div>
+
+          <div class="bm-auth-form-grid" style="margin-top:0.8rem;">
+            <div>
+              <label for="authOwnerInput" class="bm-field-label" data-i18n="auth_owner_label">1. नाम (Name)</label>
+              <input id="authOwnerInput" type="text" class="bm-input" placeholder="Your name" data-i18n-placeholder="auth_owner_ph" />
+            </div>
+            <div>
+              <label for="authShopInput" class="bm-field-label" data-i18n="auth_shop_label">2. दुकान का नाम (Shop)</label>
+              <input id="authShopInput" type="text" class="bm-input" placeholder="Your shop name" data-i18n-placeholder="auth_shop_ph" />
+            </div>
+            <div>
+              <label for="authBusinessSelect" class="bm-field-label" data-i18n="auth_biz_label">3. काम (Business)</label>
+              <select id="authBusinessSelect" class="bm-select">
+                <option value="vegetable" data-i18n="biz_opt_veg">🥬 Sabzi / Vegetable Vendor</option>
+                <option value="kirana" data-i18n="biz_opt_kirana">🏪 Kirana / General Store</option>
+                <option value="dairy" data-i18n="biz_opt_dairy">🥛 Milk Dairy / Collection</option>
+                <option value="mandi" data-i18n="biz_opt_mandi">🌾 Mandi Commission Agent</option>
+              </select>
+            </div>
+            <div>
+              <label for="authPinInput" class="bm-field-label" data-i18n="auth_pin_label">4. पिन (PIN)</label>
+              <input id="authPinInput" type="password" maxlength="4" class="bm-input font-mono-num" placeholder="4-digit PIN" value="" data-i18n-placeholder="auth_pin_ph" />
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:0.6rem; margin-top:0.85rem;">
+            <button id="authCreateBtn" type="button" class="bm-btn btn-bm-green" style="flex:1;" data-i18n="auth_create_btn">✅ Create Shop &amp; Enter</button>
+            <button id="authLoginBtn" type="button" class="bm-btn btn-outline-dark" style="flex:1;" data-i18n="auth_login_btn">🔓 Login Existing</button>
+          </div>
+        </div>
+
+        <div class="bm-saved-accounts-wrap">
+          <strong style="font-size:0.84rem; color:var(--bm-muted); text-transform:uppercase; letter-spacing:0.03em;" data-i18n="saved_shops_title">Saved Shops on This Device</strong>
+          <div id="savedAccountsList" class="bm-saved-accounts-grid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. LOGGED-IN BUSINESS WORKSPACE -->
+  <main id="workspaceScreen" class="bm-workspace-shell d-none">
+    <!-- 4-Tab Bar + Global Billing Date Picker -->
+    <div class="bm-tabs-bar no-print">
+      <div class="bm-tabs-group">
+        <button id="tabBtnBilling" type="button" class="bm-tab-btn active" data-i18n="tab_billing">1. Voice Billing (पर्ची)</button>
+        <button id="tabBtnStock" type="button" class="bm-tab-btn">
+          <span data-i18n="tab_stock">2. Shop Stock (स्टॉक)</span>
+          <span id="stockAlertCountBadge" class="bm-badge badge-amber" style="margin-left:0.3rem;">0</span>
+        </button>
+        <button id="tabBtnKhata" type="button" class="bm-tab-btn" data-i18n="tab_khata">3. Party Khata (खाता)</button>
+        <button id="tabBtnEod" type="button" class="bm-tab-btn" data-i18n="tab_eod">4. End-of-Day Hisab (आज का हिसाब)</button>
+      </div>
+
+      <div class="bm-date-filter-wrap">
+        <label for="billingDateInput" data-i18n="billing_date_label">📅 Billing Date:</label>
+        <input id="billingDateInput" type="date" class="bm-input" style="width:auto; min-height:38px; padding:0.25rem 0.6rem;" />
+        <button id="billingTodayBtn" type="button" class="bm-btn bm-btn-sm btn-outline-green" data-i18n="today_btn">Today</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: VOICE BILLING & ULTRA-CLEAN DIGITAL PARCHI -->
+    <section id="billingTabSection" class="bm-workspace-grid">
+      <!-- Left Column: Voice Command Center -->
+      <div id="voicePanelCol" class="bm-card no-print">
+        <div class="bm-card-header">
+          <div>
+            <h2 class="bm-section-heading" data-i18n="voice_cmd_heading">🎙️ Voice Command Center</h2>
+            <div class="bm-section-sub" data-i18n="voice_cmd_sub">Hindi ya Hinglish mein seedha boliye — bill apne aap banega</div>
+          </div>
+          <div class="bm-lang-toggle">
+            <button id="langHiBtn" type="button" class="active" data-i18n="lang_hi_btn">Hindi (hi-IN)</button>
+            <button id="langEnBtn" type="button" data-i18n="lang_en_btn">English (en-IN)</button>
+          </div>
+        </div>
+
+        <div class="mic-stage">
+          <div id="micWrapper" class="mic-wrapper">
+            <div class="mic-wave mic-wave-1"></div>
+            <div class="mic-wave mic-wave-2"></div>
+            <button id="micBtn" type="button" class="mic-btn" aria-label="Start Voice Input">
+              <span style="font-size:1.75rem;">🎙️</span>
+              <span style="font-size:0.7rem; font-weight:800;" data-i18n="mic_boliye">BOLIYE</span>
+            </button>
+          </div>
+          <div id="micStatusText" class="mic-status" data-i18n="mic_idle_status">Tap Mic to Speak Trade</div>
+          <div class="mic-hint" data-i18n="mic_hint_text">Say customer &amp; items • Or say "stock update ..." or "Aaj ka hisab dikhao"</div>
+
+          <div id="speechSupportAlert" class="bm-alert d-none"></div>
+          <div id="speechFeedbackAlert" class="bm-alert d-none"></div>
+        </div>
+
+        <div>
+          <label for="transcriptInput" class="parchi-field-label" data-i18n="transcript_label">Live Spoken / Editable Transcript</label>
+          <textarea id="transcriptInput" rows="3" class="bm-textarea" placeholder="Tap Mic or type customer order..."></textarea>
+          <div class="bm-transcript-actions">
+            <button id="parseTranscriptBtn" type="button" class="bm-btn btn-bm-green" data-i18n="update_bill_btn">🔄 Update Bill</button>
+            <button id="clearAllBtn" type="button" class="bm-btn btn-outline-muted" data-i18n="new_bill_btn">✨ New Bill</button>
+          </div>
+        </div>
+
+        <!-- Dairy Rate Engine Settings (shown ONLY for Dairy profile or milk items) -->
+        <details id="dairySettingsBox" class="rate-config-details d-none">
+          <summary data-i18n="dairy_engine_title">🥛 Dairy Rate &amp; CLR Formula Engine</summary>
+          <div class="rate-config-grid">
+            <div>
+              <label for="rateModeSelect" data-i18n="dairy_rate_mode">Rate Mode</label>
+              <select id="rateModeSelect" class="bm-select" style="padding:0.3rem; font-size:0.8rem;">
+                <option value="FAT_ONLY">FAT Only</option>
+                <option value="FAT_SNF">FAT + SNF</option>
+              </select>
+            </div>
+            <div>
+              <label for="fatMultiplierInput" data-i18n="dairy_fat_label">₹ per Fat %</label>
+              <input id="fatMultiplierInput" type="number" step="0.1" class="bm-input font-mono-num" value="9.0" style="padding:0.3rem; font-size:0.8rem;" />
+            </div>
+            <div>
+              <label for="snfMultiplierInput" data-i18n="dairy_snf_label">₹ per SNF %</label>
+              <input id="snfMultiplierInput" type="number" step="0.1" class="bm-input font-mono-num" value="0.5" style="padding:0.3rem; font-size:0.8rem;" />
+            </div>
+          </div>
+          <div style="display:flex; gap:0.5rem; align-items:end; margin-top:0.55rem;">
+            <div style="flex:1;">
+              <label for="clrReadingInput" style="font-size:0.72rem; font-weight:700; color:var(--bm-muted);" data-i18n="dairy_clr_label">Quick CLR Reading</label>
+              <input id="clrReadingInput" type="number" step="0.5" class="bm-input font-mono-num" placeholder="e.g. 28" style="padding:0.3rem; font-size:0.8rem;" />
+            </div>
+            <button id="applyClrBtn" type="button" class="bm-btn bm-btn-sm btn-outline-green" data-i18n="dairy_apply_clr">Apply CLR</button>
+          </div>
+        </details>
+
+        <!-- Dynamic Business Presets -->
+        <div class="presets-section">
+          <div class="presets-header">
+            <span id="presetsTitle" data-i18n="presets_title">⚡ Quick Voice Scenarios</span>
+            <span class="bm-section-sub" data-i18n="presets_sub">Tap to simulate</span>
+          </div>
+          <div id="presetsContainer" class="presets-list"></div>
+        </div>
+      </div>
+
+      <!-- Right Column: Ultra-Clean Digital Parchi -->
+      <div id="parchiPanelCol">
+        <!-- Dobara Boliye Clarification Banner -->
+        <div id="dobaraBoliyeBanner" class="dobara-banner no-print d-none">
+          <div>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+              <strong data-i18n="dobara_title">🗣️ Dobara Boliye (Missing Detail):</strong>
+              <span id="dobaraFieldBadge" class="dobara-badge">RATE ₹</span>
+            </div>
+            <div id="dobaraPromptText" style="font-size:0.88rem; margin-top:0.2rem;"></div>
+          </div>
+          <div style="display:flex; gap:0.45rem;">
+            <button id="dobaraMicBtn" type="button" class="bm-btn bm-btn-sm btn-bm-amber" data-i18n="dobara_mic_btn">🎙️ Answer Missing</button>
+            <button id="dobaraDismissBtn" type="button" class="bm-btn bm-btn-sm btn-outline-dark" data-i18n="ignore_btn">Ignore</button>
+          </div>
+        </div>
+
+        <div id="parchiPaper" class="parchi-paper">
+          <div id="parchiStamp" class="parchi-stamp">PAID BILL</div>
+
+          <div class="parchi-header">
+            <div class="parchi-top-row">
+              <div>
+                <div id="parchiTitle" class="parchi-title">Digital Parchi — Boli-Mandi</div>
+                <div class="parchi-submeta">
+                  <strong id="parchiSlipId" class="font-mono-num">Bill #1</strong> •
+                  <span id="parchiDate" class="font-mono-num">--</span> •
+                  <span id="parchiTime" class="font-mono-num">--</span>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.3rem;">
+                <select id="parchiTypeSelect" class="parchi-type-select parchi-badge-sale">
+                  <option value="SALE" data-i18n="type_opt_sale">SALE (बिक्री)</option>
+                  <option value="PURCHASE" data-i18n="type_opt_purchase">PURCHASE (खरीद)</option>
+                  <option value="UDHAAR" data-i18n="type_opt_udhaar">UDHAAR (उधार)</option>
+                  <option value="SETTLEMENT" data-i18n="type_opt_settlement">SETTLEMENT (उधार जमा)</option>
+                </select>
+                <span id="parchiModePill" class="parchi-mode-pill badge-success">Sale Bill</span>
+              </div>
+            </div>
+
+            <div class="parchi-customer-row" style="margin-top:0.75rem;">
+              <label for="parchiPartyInput" class="parchi-field-label" data-i18n="parchi_customer_label">Customer Name</label>
+              <input id="parchiPartyInput" type="text" class="parchi-inline-input" placeholder="Customer name" />
+              <div id="parchiLiveUdhaarTag" style="font-size:0.76rem; margin-top:0.2rem; font-weight:700;"></div>
+            </div>
+          </div>
+
+          <div id="settlementConfirmBanner" class="settlement-confirm-card d-none">
+            <strong data-i18n="settlement_banner_title">✅ Udhaar Jama / Recovery Slip</strong>
+            <div id="settlementSummaryText" style="font-size:0.86rem; margin-top:0.2rem;"></div>
+          </div>
+
+          <!-- Items Purchased Table -->
+          <div id="parchiItemsTableWrap" class="table-scroll">
+            <table class="parchi-table">
+              <thead>
+                <tr>
+                  <th data-i18n="parchi_col_item">Item Name</th>
+                  <th id="parchiColQty" class="text-right" data-i18n="parchi_col_qty">Quantity + Unit</th>
+                  <th id="parchiColRate" class="text-right" data-i18n="parchi_col_rate">Rate (₹)</th>
+                  <th class="text-right" data-i18n="parchi_col_total">Item Total (₹)</th>
+                  <th class="parchi-remove-col no-print"></th>
+                </tr>
+              </thead>
+              <tbody id="parchiItemsBody"></tbody>
+            </table>
+          </div>
+
+          <div class="parchi-add-row-bar no-print">
+            <button id="addRowBtn" type="button" class="bm-btn bm-btn-sm btn-outline-green" data-i18n="add_item_row_btn">+ Add Item Row</button>
+            <span id="parchiDeductionBadge" class="d-none" style="font-size:0.76rem; color:var(--bm-muted); font-weight:700;"></span>
+          </div>
+
+          <!-- Clean Bill Totals: Total ₹ + Optional Udhaar / Baaki Amount ₹ -->
+          <div class="parchi-summary-box">
+            <div class="parchi-clean-summary-grid">
+              <div>
+                <span class="parchi-field-label" data-i18n="parchi_total_label">Total ₹</span>
+                <div id="parchiNetTotal" class="font-mono-num text-green" style="font-weight:800; font-size:1.5rem;">₹0</div>
+              </div>
+              <div id="parchiUdhaarWrap" class="parchi-udhaar-box">
+                <label for="parchiUdhaarInput" class="parchi-field-label" data-i18n="parchi_udhaar_label">Udhaar / Baaki Amount (₹)</label>
+                <input id="parchiUdhaarInput" type="number" step="1" min="0" class="parchi-inline-input font-mono-num" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="parchi-footer-note" data-i18n="parchi_footer_note">
+            🙏 धन्यवाद • Digital Parchi generated by Boli-Mandi
+          </div>
+        </div>
+
+        <!-- Parchi Actions -->
+        <div id="parchiActionsBar" class="parchi-actions-grid no-print">
+          <button id="speakHindiBtn" type="button" class="bm-btn btn-bm-amber" data-i18n="read_bill_btn">🔊 Read Hindi</button>
+          <button id="saveKhataBtn" type="button" class="bm-btn btn-bm-green" data-i18n="save_bill_btn">💾 Save Bill &amp; Stock</button>
+          <button id="whatsappBtn" type="button" class="bm-btn btn-whatsapp" data-i18n="whatsapp_btn">📲 WhatsApp Share</button>
+          <button id="printParchiBtn" type="button" class="bm-btn btn-outline-dark" data-i18n="print_bill_btn">🖨️ Print Slip</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: READ-ONLY CATEGORY STOCK BOARD + DEDICATED VOICE/FORM STOCK UPDATER -->
+    <section id="stockPanelSection" class="bm-section-card no-print d-none">
+      <div class="bm-section-head">
+        <div>
+          <h2 class="bm-section-heading" data-i18n="stock_heading">📦 Category Stock Board (स्टॉक बोर्ड)</h2>
+          <div id="stockSectionSub" class="bm-section-sub" data-i18n="stock_sub">Voice ya form se stock jodein • Bill save hote hi stock apne aap ghatega</div>
+        </div>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <span id="stockTotalItemsBadge" class="bm-badge badge-in-stock">0 Items</span>
+          <span id="stockLowAlertBadge" class="bm-badge badge-low-stock">0 Alerts</span>
+        </div>
+      </div>
+
+      <!-- Dedicated Voice Stock Updater Bar -->
+      <div class="bm-stock-voice-bar">
+        <div class="bm-stock-voice-mic-col">
+          <div id="stockMicWrapper" class="mic-wrapper" style="width:60px; height:60px; margin-bottom:0;">
+            <div class="mic-wave mic-wave-1"></div>
+            <div class="mic-wave mic-wave-2"></div>
+            <button id="stockMicBtn" type="button" class="mic-btn" style="width:54px; height:54px;" aria-label="Voice Stock Update Mic">
+              <span style="font-size:1.15rem;">🎙️</span>
+            </button>
+          </div>
+          <div>
+            <div style="font-weight:800; font-size:0.86rem; color:var(--bm-green);" data-i18n="stock_voice_title">Add / Update Stock by Voice</div>
+            <div id="stockMicStatus" style="font-size:0.76rem; color:var(--bm-muted);" data-i18n="stock_voice_sub">Tap mic &amp; speak items with qty and optional rate</div>
+          </div>
+        </div>
+        <div class="bm-stock-voice-input-col">
+          <input id="stockVoiceInput" type="text" class="bm-input" placeholder="Speak or type stock update..." />
+          <button id="stockVoiceBtn" type="button" class="bm-btn btn-bm-amber" data-i18n="stock_voice_btn">⚡ Update Stock</button>
+        </div>
+      </div>
+
+      <!-- Dedicated Manual Stock Add / Update Form -->
+      <div class="bm-stock-add-bar">
+        <div>
+          <label for="stkNameInput" class="bm-field-label" data-i18n="stk_col_item">Item Name</label>
+          <input id="stkNameInput" type="text" class="bm-input" placeholder="Item name" />
+        </div>
+        <div>
+          <label for="stkCategorySelect" class="bm-field-label" data-i18n="stk_col_category">Category</label>
+          <select id="stkCategorySelect" class="bm-select"></select>
+        </div>
+        <div>
+          <label for="stkUnitSelect" class="bm-field-label" data-i18n="stk_unit_label">Unit</label>
+          <select id="stkUnitSelect" class="bm-select"></select>
+        </div>
+        <div>
+          <label for="stkQtyInput" class="bm-field-label" data-i18n="stk_add_qty_label">Add Qty</label>
+          <input id="stkQtyInput" type="number" step="0.5" min="0" class="bm-input font-mono-num" placeholder="10" />
+        </div>
+        <div>
+          <label for="stkRateInput" class="bm-field-label" data-i18n="stk_rate_label">Rate ₹</label>
+          <input id="stkRateInput" type="number" step="1" min="0" class="bm-input font-mono-num" placeholder="0" />
+        </div>
+        <div>
+          <label for="stkThresholdInput" class="bm-field-label" data-i18n="stk_low_alert_label">Low Alert &lt;=</label>
+          <input id="stkThresholdInput" type="number" step="1" min="0" class="bm-input font-mono-num" value="10" />
+        </div>
+        <div>
+          <button id="stkAddBtn" type="button" class="bm-btn btn-bm-green" data-i18n="stk_add_btn">+ Add Stock</button>
+        </div>
+      </div>
+
+      <div class="bm-stock-toolbar">
+        <div style="flex:1; max-width:340px;">
+          <input id="stockSearchInput" type="search" class="bm-input" placeholder="🔍 Search stock item or category..." data-i18n-placeholder="stock_search_ph" />
+        </div>
+        <div id="stockCategoryFilters" class="party-chips-wrap" style="margin-bottom:0;"></div>
+      </div>
+
+      <!-- Clean Read-Only Category Stock Board (Zero <input> cells inside rows) -->
+      <div class="table-scroll">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th data-i18n="stk_col_item">Item Name</th>
+              <th data-i18n="stk_col_category">Category</th>
+              <th class="text-right" data-i18n="stk_col_qty">Current Stock</th>
+              <th class="text-right" data-i18n="stk_col_rate">Rate (₹)</th>
+              <th class="text-center" data-i18n="stk_col_status">Status</th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: PARTY KHATA LEDGER -->
+    <section id="khataLedgerSection" class="bm-card khata-section no-print d-none">
+      <div id="lookupBanner" class="lookup-banner d-none">
+        <div>
+          <div id="lookupTitle" class="lookup-title">Party Khata Balance</div>
+          <div id="lookupMeta" class="lookup-meta"></div>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.85rem;">
+          <div id="lookupAmount" class="lookup-amount font-mono-num">₹0</div>
+          <button id="lookupClearBtn" type="button" class="bm-btn bm-btn-sm btn-outline-dark" data-i18n="clear_filter_btn">Clear Filter</button>
+        </div>
+      </div>
+
+      <div class="bm-card-header">
+        <div>
+          <h2 class="bm-section-heading" data-i18n="khata_heading">📒 Party Khata &amp; Persistent Ledger</h2>
+          <div class="bm-section-sub" data-i18n="khata_sub">Account-isolated digital register • Tap a customer to filter or 1-click Settle Udhaar</div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+          <button id="exportCsvBtn" type="button" class="bm-btn bm-btn-sm btn-outline-green" data-i18n="export_csv_btn">⬇️ Export CSV</button>
+          <button id="resetDemoBtn" type="button" class="bm-btn bm-btn-sm btn-outline-danger" data-i18n="reset_account_btn">↺ Reset Account Data</button>
+        </div>
+      </div>
+
+      <div id="partyChipsWrap" class="party-chips-wrap"></div>
+
+      <div class="ledger-toolbar">
+        <div class="ledger-search-wrap">
+          <input id="ledgerSearchInput" type="search" class="bm-input" placeholder="🔍 Search customer, bill #, item..." data-i18n-placeholder="ledger_search_ph" />
+        </div>
+        <div class="ledger-filters">
+          <button id="ledgerDateFilterBtn" type="button" class="bm-btn bm-btn-sm btn-outline-muted" data-i18n="ledger_date_filter_btn">📅 Selected Date Only</button>
+          <button id="filterAllBtn" type="button" class="bm-btn bm-btn-sm btn-outline-green active" data-i18n="filter_all_btn">All</button>
+          <button id="filterUdhaarBtn" type="button" class="bm-btn bm-btn-sm btn-outline-danger" data-i18n="filter_udhaar_btn">Pending Udhaar</button>
+          <button id="filterSettledBtn" type="button" class="bm-btn bm-btn-sm btn-outline-muted" data-i18n="filter_settled_btn">Settled</button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th data-i18n="khata_col_bill">Bill # &amp; Time</th>
+              <th data-i18n="khata_col_customer">Customer</th>
+              <th data-i18n="khata_col_items">Type &amp; Items</th>
+              <th class="text-right" data-i18n="khata_col_total">Total ₹</th>
+              <th class="text-right" data-i18n="khata_col_paid">Paid</th>
+              <th class="text-right" data-i18n="khata_col_udhaar">Udhaar / Baaki</th>
+              <th class="text-center" data-i18n="khata_col_action">Action</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerTableBody"></tbody>
+        </table>
+      </div>
+      <div id="ledgerEmptyState" class="d-none" style="text-align:center; padding:1.75rem; color:var(--bm-muted);" data-i18n="ledger_empty_state">
+        No transactions match the selected filter. Speak a trade or create a new bill!
+      </div>
+    </section>
+
+    <!-- TAB 4: END-OF-DAY CLOSING REPORT (AAJ KA HISAB / GALLA) -->
+    <section id="eodPanelSection" class="bm-section-card no-print d-none">
+      <div class="bm-section-head">
+        <div>
+          <h2 class="bm-section-heading" data-i18n="eod_heading">📊 End-of-Day Closing Report (आज का हिसाब / गल्ला)</h2>
+          <div class="bm-section-sub" data-i18n="eod_sub">Date-wise bills breakdown (All, Udhaar, Paid), drawer cash, items sold aur stock alerts</div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center;">
+          <span id="eodDateBadge" class="bm-badge badge-blue font-mono-num">--</span>
+          <button id="eodSpeakBtn" type="button" class="bm-btn btn-bm-amber" data-i18n="eod_speak_btn">🔊 आज का हिसाब सुनाएं</button>
+        </div>
+      </div>
+
+      <!-- 3 Clickable Category Summary Cards & Filter Tabs -->
+      <div class="bm-eod-cat-cards">
+        <button id="eodFilterAllCard" type="button" class="bm-eod-cat-card is-all active" data-eod-filter="ALL">
+          <span class="bm-eod-cat-label" data-i18n="eod_cat_all_label">All Total Bills (कुल बिल)</span>
+          <div id="eodAllBillsTotal" class="bm-eod-cat-amount font-mono-num">₹0</div>
+          <div id="eodAllBillsCount" class="bm-eod-cat-count">0 Bills</div>
+        </button>
+
+        <button id="eodFilterUdhaarCard" type="button" class="bm-eod-cat-card is-udhaar" data-eod-filter="UDHAAR">
+          <span class="bm-eod-cat-label" data-i18n="eod_cat_udhaar_label">Udhaar Bills (उधार बिल)</span>
+          <div id="eodUdhaarBillsTotal" class="bm-eod-cat-amount font-mono-num text-red">₹0</div>
+          <div id="eodUdhaarBillsCount" class="bm-eod-cat-count">0 Bills</div>
+        </button>
+
+        <button id="eodFilterPaidCard" type="button" class="bm-eod-cat-card is-paid" data-eod-filter="PAID">
+          <span class="bm-eod-cat-label" data-i18n="eod_cat_paid_label">Paid Bills (पैड बिल)</span>
+          <div id="eodPaidBillsTotal" class="bm-eod-cat-amount font-mono-num text-green">₹0</div>
+          <div id="eodPaidBillsCount" class="bm-eod-cat-count">0 Bills</div>
+        </button>
+      </div>
+
+      <!-- Complete Today's Bills Table (All Bills Done Today) -->
+      <div class="bm-eod-bills-card">
+        <div class="bm-eod-bills-head">
+          <h3 style="margin:0; font-size:0.98rem; color:var(--bm-green);" data-i18n="eod_bills_table_title">🧾 All Bills Done Today (आज के सभी बिल)</h3>
+          <span id="eodActiveFilterPill" class="bm-badge badge-blue">All Bills</span>
+        </div>
+        <div class="table-scroll">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th data-i18n="eod_bill_col_no">Bill No.</th>
+                <th data-i18n="eod_bill_col_time">Time</th>
+                <th data-i18n="eod_bill_col_customer">Customer Name</th>
+                <th data-i18n="eod_bill_col_items">Items Purchased</th>
+                <th class="text-center" data-i18n="eod_bill_col_cat">Category</th>
+                <th class="text-right" data-i18n="eod_bill_col_total">Total Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="eodBillsTableBody"></tbody>
+          </table>
+        </div>
+        <div id="eodBillsEmptyState" class="d-none" style="text-align:center; padding:1rem; color:var(--bm-muted);" data-i18n="eod_bills_empty">
+          No bills found in this category for the selected date.
+        </div>
+      </div>
+
+      <div class="bm-eod-kpi-grid">
+        <div class="bm-eod-kpi-card galla-card">
+          <div class="bm-eod-kpi-label" data-i18n="eod_kpi_galla">Net Cash in Drawer (गल्ला)</div>
+          <div id="eodNetGallaVal" class="bm-eod-kpi-val font-mono-num text-green">₹0</div>
+          <div id="eodCashSplitSub" style="font-size:0.78rem; color:var(--bm-muted); margin-top:0.25rem;">In: ₹0 • Out: ₹0</div>
+        </div>
+        <div class="bm-eod-kpi-card">
+          <div class="bm-eod-kpi-label" data-i18n="eod_kpi_sales">Total Sales (कुल बिक्री)</div>
+          <div id="eodTotalSalesVal" class="bm-eod-kpi-val font-mono-num">₹0</div>
+          <div id="eodSalesCountSub" style="font-size:0.78rem; color:var(--bm-muted); margin-top:0.25rem;">0 bills today</div>
+        </div>
+        <div class="bm-eod-kpi-card">
+          <div class="bm-eod-kpi-label" data-i18n="eod_kpi_purchases">Total Purchases (माल खरीद)</div>
+          <div id="eodTotalPurchasesVal" class="bm-eod-kpi-val font-mono-num">₹0</div>
+          <div style="font-size:0.78rem; color:var(--bm-muted); margin-top:0.25rem;" data-i18n="eod_kpi_purchases_sub">Supplier procurement</div>
+        </div>
+        <div class="bm-eod-kpi-card">
+          <div class="bm-eod-kpi-label" data-i18n="eod_kpi_udhaar">Udhaar Activity (उधार / वसूली)</div>
+          <div id="eodUdhaarSummaryVal" class="bm-eod-kpi-val font-mono-num text-red">₹0</div>
+          <div id="eodUdhaarSub" style="font-size:0.78rem; color:var(--bm-muted); margin-top:0.25rem;">New: ₹0 • Recovered: ₹0</div>
+        </div>
+      </div>
+
+      <div class="bm-eod-split-grid">
+        <div>
+          <h3 style="margin:0 0 0.65rem; font-size:0.96rem; color:var(--bm-green);" data-i18n="eod_items_sold_title">🛒 Item-Wise Sold Summary</h3>
+          <div class="table-scroll">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th data-i18n="eod_item_col">Item</th>
+                  <th class="text-right" data-i18n="eod_qty_sold_col">Qty Sold</th>
+                  <th class="text-right" data-i18n="eod_sales_val_col">Sales Value</th>
+                </tr>
+              </thead>
+              <tbody id="eodItemsSoldBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bm-alert-box">
+          <h3 style="margin:0 0 0.6rem; font-size:0.96rem; color:#92400e;" data-i18n="eod_stock_alerts_title">⚠️ Stock Alerts (कम / खत्म स्टॉक)</h3>
+          <div id="eodStockAlertsList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bm-footer no-print" data-i18n="footer_text">
+    Boli-Mandi — Smart Voice Billing, Category Stock &amp; Digital Khata • 100% Offline Local Storage
+  </footer>
+
+  <!-- Edit Saved Shop Modal -->
+  <div id="editShopModal" class="bm-modal-backdrop no-print d-none" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="bm-modal-card">
+      <div class="bm-modal-head">
+        <h3 id="editModalTitle" class="bm-modal-title" data-i18n="edit_modal_title">✏️ Edit Shop Details</h3>
+        <button id="editModalCloseBtn" type="button" class="bm-modal-close" aria-label="Close">✕</button>
+      </div>
+      <div class="bm-modal-body">
+        <div id="editModalAlert" class="bm-alert d-none"></div>
+        <div class="bm-auth-form-grid">
+          <div>
+            <label for="editShopNameInput" class="bm-field-label" data-i18n="edit_shop_name_label">Shop Name</label>
+            <input id="editShopNameInput" type="text" class="bm-input" placeholder="Shop name" data-i18n-placeholder="auth_shop_ph" />
+          </div>
+          <div>
+            <label for="editOwnerNameInput" class="bm-field-label" data-i18n="edit_owner_name_label">Owner Name</label>
+            <input id="editOwnerNameInput" type="text" class="bm-input" placeholder="Owner name" data-i18n-placeholder="auth_owner_ph" />
+          </div>
+          <div>
+            <label for="editBusinessSelect" class="bm-field-label" data-i18n="edit_biz_label">Business Type</label>
+            <select id="editBusinessSelect" class="bm-select">
+              <option value="vegetable" data-i18n="biz_opt_veg">🥬 Sabzi / Vegetable Vendor</option>
+              <option value="kirana" data-i18n="biz_opt_kirana">🏪 Kirana / General Store</option>
+              <option value="dairy" data-i18n="biz_opt_dairy">🥛 Milk Dairy / Collection</option>
+              <option value="mandi" data-i18n="biz_opt_mandi">🌾 Mandi Commission Agent</option>
+            </select>
+          </div>
+          <div>
+            <label for="editPinInput" class="bm-field-label" data-i18n="edit_pin_label">4-Digit PIN</label>
+            <input id="editPinInput" type="text" maxlength="4" class="bm-input font-mono-num" placeholder="4-digit PIN" data-i18n-placeholder="auth_pin_ph" />
+          </div>
+        </div>
+      </div>
+      <div class="bm-modal-actions">
+        <button id="editCancelBtn" type="button" class="bm-btn btn-outline-muted" data-i18n="cancel_btn">Cancel</button>
+        <button id="editSaveBtn" type="button" class="bm-btn btn-bm-green" data-i18n="save_changes_btn">💾 Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Two-Step Safe Delete Warning Modal (Never Delete on One Click) -->
+  <div id="deleteShopModal" class="bm-modal-backdrop no-print d-none" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="bm-modal-card is-danger-modal">
+      <div class="bm-modal-head">
+        <h3 id="deleteModalTitle" class="bm-modal-title text-red" data-i18n="delete_modal_title">⚠️ Delete Shop Warning (सावधानी)</h3>
+        <button id="deleteModalCloseBtn" type="button" class="bm-modal-close" aria-label="Close">✕</button>
+      </div>
+      <div class="bm-modal-body">
+        <div class="bm-danger-callout">
+          <p id="deleteModalMessage" class="bm-modal-message">
+            Before editing or removing, please confirm: deleting this shop will permanently erase all its saved bills, stock, and khata records on this device. This action cannot happen on one click.
+          </p>
+        </div>
+      </div>
+      <div class="bm-modal-actions">
+        <button id="deleteCancelBtn" type="button" class="bm-btn btn-outline-dark" data-i18n="delete_cancel_btn">Cancel (रद्द करें)</button>
+        <button id="deleteConfirmBtn" type="button" class="bm-btn bm-btn-danger-solid" data-i18n="delete_confirm_btn">🗑️ Yes, Permanently Delete (हाँ, हटाएं)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logout Confirmation Warning Modal -->
+  <div id="logoutModal" class="bm-modal-backdrop no-print d-none" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
+    <div class="bm-modal-card">
+      <div class="bm-modal-head">
+        <h3 id="logoutModalTitle" class="bm-modal-title" data-i18n="logout_modal_title">Confirm Logout (लॉगआउट पुष्टि)</h3>
+        <button id="logoutModalCloseBtn" type="button" class="bm-modal-close" aria-label="Close">✕</button>
+      </div>
+      <div class="bm-modal-body">
+        <p id="logoutModalMessage" class="bm-modal-message">
+          Are you sure you want to log out? All your bills, stock, and khata remain safely saved on this device.
+        </p>
+      </div>
+      <div class="bm-modal-actions">
+        <button id="logoutStayBtn" type="button" class="bm-btn btn-outline-green" data-i18n="logout_stay_btn">Stay Logged In (रुकें)</button>
+        <button id="logoutConfirmBtn" type="button" class="bm-btn bm-btn-amber" data-i18n="logout_confirm_btn">🔄 Yes, Log Out (लॉगआउट करें)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="bm-toast-container no-print"></div>
+
+  <script src="js/parser.js"></script>
+  <script src="js/gemini.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
