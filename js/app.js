@@ -2313,18 +2313,9 @@
       if (onUnsupported) onUnsupported();
       return;
     }
-    const canSync = typeof Speech.canFastStartSync !== 'function' || Speech.canFastStartSync();
-    if (canSync || typeof Speech.ensureMicPermission !== 'function') {
-      if (onReady) onReady();
-      return;
-    }
-    Speech.ensureMicPermission().then((perm) => {
-      if (!perm || !perm.ok) {
-        if (onError) onError(perm?.message || 'Microphone permission denied.');
-        return;
-      }
-      if (onReady) onReady();
-    });
+    // Always invoke SpeechRecognition synchronously inside the user click gesture in Chrome
+    // (awaiting getUserMedia + track.stop() before recognition.start() causes Chrome 'aborted' / WASAPI races)
+    if (onReady) onReady();
   }
 
   function bindEvents() {
@@ -2336,7 +2327,7 @@
     el.authLangHiBtn?.addEventListener('click', () => setUiLanguage('hi'));
     el.authLangEnBtn?.addEventListener('click', () => setUiLanguage('en'));
 
-    // 4-Step Wizard Mic & Step Controls (Permission requested ONCE cleanly before speaking & listening)
+    // 4-Step Wizard Mic & Step Controls
     el.authMicBtn?.addEventListener('click', () => {
       updateAuthWizardUI();
       if (authVoiceMgr && authVoiceMgr.listening) {
@@ -2368,16 +2359,13 @@
           state.wizardActive = true;
           if (el.authAlertBox) el.authAlertBox.classList.add('d-none');
           Speech.clearAccumulatedTranscript?.();
-          if (Speech.speakAuthWizardStep) {
-            Speech.speakAuthWizardStep(state.loginStep, null, {
-              onEnd: () => {
-                if (state.wizardActive && authVoiceMgr && !authVoiceMgr.listening) {
-                  authVoiceMgr.start();
-                }
+          authVoiceMgr.start();
+          if (Speech.speakAuthWizardStep && typeof window !== 'undefined' && Speech.isSynthesisSupported?.()) {
+            setTimeout(() => {
+              if (state.wizardActive) {
+                Speech.speakAuthWizardStep(state.loginStep, authVoiceMgr);
               }
-            });
-          } else {
-            authVoiceMgr.start();
+            }, 120);
           }
         }
       });

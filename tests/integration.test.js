@@ -1832,7 +1832,8 @@ test('W15: Persistent granted permission skips getUserMedia completely and not-a
     mgr.start();
     assert.strictEqual(errCode, 'not-allowed');
     assert.strictEqual(FreshSpeech.getCachedPermissionState(), 'denied');
-    assert.strictEqual(mgr.start(), false, 'Denied mic permission fails fast without retrying recognition.start()');
+    assert.strictEqual(mgr.listening, false, 'Denied mic permission halts listening cleanly without background retries');
+    assert.strictEqual(FreshSpeech.isMicPermissionGranted(), false);
   } finally {
     if (prevStd === undefined) delete globalThis.SpeechRecognition;
     else globalThis.SpeechRecognition = prevStd;

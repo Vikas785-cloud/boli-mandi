@@ -217,16 +217,14 @@
       return false;
     }
 
-    if (cachedPermissionState === 'denied') {
-      if (onError) {
-        onError('not-allowed', 'Mic permission denied. Click the lock/mic icon in Chrome/Edge address bar to allow microphone access.');
-      }
-      return false;
-    }
-
     if (isListening && recognition) {
       stopListening();
       return false;
+    }
+
+    // Reset transient denied flag on an explicit new start attempt in case user clicked Allow in address bar
+    if (cachedPermissionState === 'denied') {
+      cachedPermissionState = 'unknown';
     }
 
     currentLang = lang;
@@ -347,12 +345,19 @@
           return;
         }
 
-        if (code === 'aborted' && (pausedForTts || !shouldKeepListening)) {
+        if (code === 'aborted') {
+          isListening = false;
+          recognition = null;
+          if (!pausedForTts) {
+            shouldKeepListening = false;
+            if (opts.onEnd) opts.onEnd(accumulatedFinal);
+          }
           return;
         }
 
         shouldKeepListening = false;
         isListening = false;
+        recognition = null;
         let msg = 'Microphone error (' + code + '). You can type or click a 1-Click Sample Command.';
         if (code === 'not-allowed' || code === 'permission-denied' || code === 'service-not-allowed') {
           cachedPermissionState = 'denied';
@@ -543,17 +548,29 @@
       utterance.voice = hindiVoice;
     }
 
+    let settled = false;
+    let fallbackTtsTimer = null;
+    const finishUtterance = () => {
+      if (settled) return;
+      settled = true;
+      if (fallbackTtsTimer) {
+        clearTimeout(fallbackTtsTimer);
+        fallbackTtsTimer = null;
+      }
+      resumeIfNeeded();
+      if (onEnd) onEnd();
+    };
+
     utterance.onstart = () => {
       if (onStart) onStart();
     };
-    utterance.onend = () => {
-      resumeIfNeeded();
-      if (onEnd) onEnd();
-    };
-    utterance.onerror = () => {
-      resumeIfNeeded();
-      if (onEnd) onEnd();
-    };
+    utterance.onend = finishUtterance;
+    utterance.onerror = finishUtterance;
+
+    fallbackTtsTimer = setTimeout(finishUtterance, Math.max(2500, Math.min(8000, text.length * 85)));
+    if (fallbackTtsTimer && typeof fallbackTtsTimer.unref === 'function') {
+      fallbackTtsTimer.unref();
+    }
 
     synth.speak(utterance);
     return true;
@@ -679,14 +696,15 @@
     }
 
     pauseForTTS() {
-      if (!this.listening && !shouldKeepListening) return;
+      // Only pause if recognition has actually started; stopping pre-onstart triggers Chrome 'aborted' errors
+      if (!isListening) return;
       this._pausedByCaller = true;
       pausedForTts = true;
       if (restartTimer) {
         clearTimeout(restartTimer);
         restartTimer = null;
       }
-      if (recognition && isListening) {
+      if (recognition) {
         try {
           recognition.stop();
         } catch (_) {
