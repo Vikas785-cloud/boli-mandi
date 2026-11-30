@@ -766,9 +766,17 @@
   // 4. Entity & Intent Extractors
   // ---------------------------------------------------------------------------
 
+  function maskNonCommodityPhrases(text) {
+    // Mask "<num> gram/gm" weights (avoid matching "gram" as Chickpea) and Hindi verb "stock mein daal do" ("do" becomes "2" during normalization)
+    return String(text || '')
+      .toLowerCase()
+      .replace(/\b\d+(?:\.\d+)?\s*(?:gram|grams|gm|gms)\b/gi, (m) => ' '.repeat(m.length))
+      .replace(/\b(?:stock|khata|list|inventory)\s+(?:mein|me)\s+daal(?:\s+(?:do|2|diya|diye|dena|du))?\b/gi, (m) => ' '.repeat(m.length))
+      .replace(/\bdaal\s+(?:do|diya|diye|dena|du)\b/gi, (m) => ' '.repeat(m.length));
+  }
+
   function findCommodity(clause) {
-    // Strip weight measurements like "500 gram" so "gram" isn't confused with Chickpea (Chana)
-    const lower = clause.toLowerCase().replace(/\b\d+(?:\.\d+)?\s*(?:gram|grams|gm|gms)\b/gi, ' ');
+    const lower = maskNonCommodityPhrases(clause);
     for (const item of COMMODITY_DICT) {
       for (const key of item.keys) {
         const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -873,7 +881,7 @@
     // e.g. "राम 400 किलो गेहूं राम राम" -> "राम"
     if (hasFollowingTradeToken) {
       let words = prefix.split(/\s+/).filter(Boolean);
-      while (words.length > 1 && ['जी', 'ji', 'ka', 'ke', 'ki', 'ne', 'se', 'ko', 'का', 'के', 'की', 'ने', 'से', 'को'].includes(words[words.length - 1].toLowerCase())) {
+      while (words.length > 1 && ['जी', 'ji', 'ka', 'ke', 'ki', 'ne', 'se', 'ko', 'de', 'di', 'do', 'le', 'lo', 'dena', 'lena', 'का', 'के', 'की', 'ने', 'से', 'को', 'दे', 'दी', 'दो', 'ले', 'लो'].includes(words[words.length - 1].toLowerCase())) {
         words.pop();
       }
       if (words.length >= 1 && words.length <= 3 && !words.some((w) => nonNames.has(w.toLowerCase()) || /^\d/.test(w))) {
@@ -1132,6 +1140,99 @@
     return null;
   }
 
+  const MULTI_SPLIT_UNIT_PATTERN = '(?:liter|litres|litre|ltr|ltrs|quintal|quintals|qtl|kwintal|kuntal|kantal|kg|kgs|kilo|kilos|kilogram|gram|grams|gm|gms|dhari|dhadhi|dozen|dozens|darjan|crate|crates|gaddi|gaddiyan|packet|packets|pkt|pkts|piece|pieces|pcs|pc|box|boxes|dabba|bottle|bottles|ton|tonne|tonnes|bori|bore|boriyan|bag|bags|katta|mann|maund|nag|head|heads)';
+  const QTY_UNIT_TEST_RE = new RegExp(`\\d+(?:\\.\\d+)?\\s*${MULTI_SPLIT_UNIT_PATTERN}\\b`, 'i');
+  const TRAILING_QTY_UNIT_RE = new RegExp(`(?:^|\\s)((?:\\d+(?:\\.\\d+)?\\s*${MULTI_SPLIT_UNIT_PATTERN}\\b\\s*)+)$`, 'i');
+
+  function findAllCommodityHits(text) {
+    const masked = maskNonCommodityPhrases(text);
+
+    const rawHits = [];
+    for (const entry of COMMODITY_DICT) {
+      for (const key of entry.keys) {
+        const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+        let m;
+        while ((m = re.exec(masked)) !== null) {
+          rawHits.push({ start: m.index, end: m.index + m[0].length, entry });
+        }
+      }
+    }
+    rawHits.sort((a, b) => (a.start - b.start) || ((b.end - b.start) - (a.end - a.start)));
+    const nonOverlapping = [];
+    let lastEnd = -1;
+    const seenInChunk = new Set();
+    for (const hit of rawHits) {
+      if (hit.start >= lastEnd) {
+        lastEnd = hit.end;
+        // Skip speech stutters repeating the same commodity within a single comma-free chunk (e.g. "kapas ... ka pas")
+        if (!seenInChunk.has(hit.entry.name)) {
+          seenInChunk.add(hit.entry.name);
+          nonOverlapping.push(hit);
+        }
+      }
+    }
+    return nonOverlapping;
+  }
+
+  /**
+   * Splits transcripts into individual item clauses even when users omit commas,
+   * "aur", or "and" (e.g., "Sunitaji de kilo gehu 1kg sugar 5kg" -> two items).
+   */
+  function splitMultiItemClauses(text) {
+    const baseChunks = String(text || '')
+      .split(/\s*(?:,|\baur\b|\band\b|\bsaath\s+mein\b)\s*/i)
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    const out = [];
+    for (const chunk of baseChunks) {
+      const hits = findAllCommodityHits(chunk);
+      if (hits.length <= 1) {
+        out.push(chunk);
+        continue;
+      }
+
+      let prevCut = 0;
+      for (let i = 0; i < hits.length - 1; i++) {
+        const cur = hits[i];
+        const next = hits[i + 1];
+        const beforeCur = chunk.slice(prevCut, cur.start);
+        const between = chunk.slice(cur.end, next.start);
+        const afterNextLimit = i + 2 < hits.length ? hits[i + 2].start : chunk.length;
+        const afterNext = chunk.slice(next.end, afterNextLimit);
+
+        let splitPos = next.start;
+        const beforeHasQty = QTY_UNIT_TEST_RE.test(beforeCur) || /\b\d+(?:\.\d+)?\s*$/.test(beforeCur);
+        const afterHasQty = QTY_UNIT_TEST_RE.test(afterNext);
+        const trailingQtyMatch = between.match(TRAILING_QTY_UNIT_RE);
+
+        if (trailingQtyMatch) {
+          const allQtyInBetween = [...between.matchAll(new RegExp(QTY_UNIT_TEST_RE.source, 'gi'))];
+          if (!beforeHasQty && afterHasQty && allQtyInBetween.length <= 1) {
+            // Quantity after Item 1 belongs to Item 1 because Item 2 already has its own quantity after it (e.g., "gehu 1kg sugar 5kg")
+            splitPos = next.start;
+          } else {
+            const matchOffset = between.length - trailingQtyMatch[1].length;
+            splitPos = cur.end + matchOffset;
+          }
+        } else if (!afterHasQty) {
+          const bareNumMatch = between.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*$/);
+          if (bareNumMatch && !/(?:rate|bhav|bhaav|dar|fat|snf|clr|rupaye|rs|inr|mein|me|ke|ka|ki|@)\s*\d+(?:\.\d+)?\s*$/i.test(between)) {
+            splitPos = cur.end + (between.length - bareNumMatch[1].length);
+          }
+        }
+
+        const part = chunk.slice(prevCut, splitPos).trim();
+        if (part) out.push(part);
+        prevCut = splitPos;
+      }
+      const tail = chunk.slice(prevCut).trim();
+      if (tail) out.push(tail);
+    }
+    return out;
+  }
+
   /**
    * Parse a single clause for item attributes (commodity, qty, unit, bags, fat, snf, rate).
    */
@@ -1328,7 +1429,7 @@
       .replace(/\s+/g, ' ')
       .trim();
 
-    const clauses = scrubbed.split(/\s*(?:,|\baur\b|\band\b|\bsaath\s+mein\b)\s*/i).filter(Boolean);
+    const clauses = splitMultiItemClauses(scrubbed);
 
     for (const clause of clauses) {
       const lower = clause.toLowerCase();
@@ -2117,10 +2218,7 @@
       .trim();
 
     const normalized = normalizeTranscript(strippedPrefix || raw);
-    const clauses = normalized
-      .split(/\s*(?:,|\baur\b|\band\b|\bsaath\s+mein\b)\s*/i)
-      .map((c) => c.trim())
-      .filter(Boolean);
+    const clauses = splitMultiItemClauses(normalized);
 
     const items = [];
     for (const clause of clauses) {
@@ -2222,11 +2320,8 @@
       return next;
     }
 
-    // 3. Multi-item splitting by "aur", "and", ",", "saath mein"
-    const rawClauses = normalized
-      .split(/\s*(?:,|\baur\b|\band\b|\bsaath\s+mein\b)\s*/i)
-      .map((c) => c.trim())
-      .filter(Boolean);
+    // 3. Multi-item splitting by "aur", "and", ",", "saath mein", or natural item boundaries without commas
+    const rawClauses = splitMultiItemClauses(normalized);
 
     const parsedItems = [];
     for (const clause of rawClauses) {

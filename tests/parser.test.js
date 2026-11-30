@@ -1206,4 +1206,49 @@ test('W14: Bilingual case-insensitive commodity matching (Hindi <-> English)', (
   assert.strictEqual(Parser.matchesCommodity({ commodity: 'Tomato (Tamatar)', commodityHi: 'टमाटर' }, { commodity: 'Potato' }), false);
 });
 
-console.log(`✓ Parser Test Suite: ${passed}/132 tests passed!`);
+test('W15: Multi-item transcripts WITHOUT commas or "aur" split cleanly into separate bill items', () => {
+  const m1 = parse('Sunitaji de kilo gehu 1kg sugar 5kg', null, {
+    businessType: 'kirana',
+    stockItems: [
+      { commodity: 'Wheat Flour (Aata)', commodityHi: 'आटा', unit: 'Kg', rate: 40 },
+      { commodity: 'Sugar (Cheeni)', commodityHi: 'चीनी', unit: 'Kg', rate: 44 }
+    ]
+  });
+  assert.strictEqual(m1.partyName, 'Sunitaji');
+  assert.strictEqual(m1.items.length, 2);
+  assert.strictEqual(m1.items[0].commodity, 'Wheat (Gehu)');
+  assert.strictEqual(m1.items[0].qty, 1);
+  assert.strictEqual(m1.items[0].rate, 40);
+  assert.strictEqual(m1.items[1].commodity, 'Sugar (Cheeni)');
+  assert.strictEqual(m1.items[1].qty, 5);
+  assert.strictEqual(m1.items[1].rate, 44);
+  assert.strictEqual(m1.netTotal, 260);
+
+  const m2 = parse('Seema 2 kilo tamatar 30 ke rate 3 kilo aloo 20 ke rate', null, { businessType: 'vegetable' });
+  assert.strictEqual(m2.partyName, 'Seema');
+  assert.strictEqual(m2.items.length, 2);
+  assert.strictEqual(m2.items[0].commodity, 'Tomato (Tamatar)');
+  assert.strictEqual(m2.items[0].qty, 2);
+  assert.strictEqual(m2.items[0].rate, 30);
+  assert.strictEqual(m2.items[1].commodity, 'Potato (Aloo)');
+  assert.strictEqual(m2.items[1].qty, 3);
+  assert.strictEqual(m2.items[1].rate, 20);
+  assert.strictEqual(m2.netTotal, 120);
+
+  const m3 = parse('2 kg aata 5 kg chawal 1 liter tel', null, { businessType: 'kirana' });
+  assert.strictEqual(m3.items.length, 3);
+  assert.strictEqual(m3.items[0].commodity, 'Wheat Flour (Aata)');
+  assert.strictEqual(m3.items[1].commodity, 'Rice (Chawal)');
+  assert.strictEqual(m3.items[2].commodity, 'Cooking Oil (Tel)');
+});
+
+test('W16: Comma-free multi-item voice stock update ("tomato 5 kg potato 6 kg") parses both items', () => {
+  const s = Parser.parseStockUpdate('tomato 5 kg potato 6 kg', 'vegetable');
+  assert.strictEqual(s.items.length, 2);
+  assert.strictEqual(s.items[0].commodity, 'Tomato (Tamatar)');
+  assert.strictEqual(s.items[0].qty, 5);
+  assert.strictEqual(s.items[1].commodity, 'Potato (Aloo)');
+  assert.strictEqual(s.items[1].qty, 6);
+});
+
+console.log(`✓ Parser Test Suite: ${passed}/134 tests passed!`);

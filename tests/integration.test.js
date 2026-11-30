@@ -1879,6 +1879,29 @@ test('W16: Supported SpeechRecognition on file:// is not pre-blocked by ensureMi
   }
 });
 
+test('W17: Kirana comma-free voice bill ("Sunitaji de kilo gehu 1kg sugar 5kg") applies stock rates & deducts Sugar stock', () => {
+  resetFresh();
+  const s = Storage.signupAccount({ ownerName: 'Vikas', shopName: 'Market Point', businessType: 'kirana', pin: '1234' });
+  Storage.seedDefaultStockIfEmpty(s.account.accountId, 'kirana');
+  const stock = Storage.getStock();
+
+  const parsed = Parser.parseVoiceTrade('Sunitaji de kilo gehu 1kg sugar 5kg', null, {
+    businessType: 'kirana',
+    slipId: Storage.peekNextSlipId(),
+    stockItems: stock
+  });
+  assert.strictEqual(parsed.partyName, 'Sunitaji');
+  assert.strictEqual(parsed.items.length, 2);
+  assert.strictEqual(parsed.items[1].commodity, 'Sugar (Cheeni)');
+  assert.strictEqual(parsed.items[1].qty, 5);
+  assert.strictEqual(parsed.items[1].rate, 44);
+  assert.strictEqual(parsed.netTotal, 260);
+
+  Storage.saveEntry(parsed);
+  const updatedSugar = Storage.getStock().find((it) => it.commodity === 'Sugar (Cheeni)');
+  assert.strictEqual(updatedSugar.qtyAvailable, 45);
+});
+
 runAll().catch((err) => {
   console.error(err);
   process.exit(1);
