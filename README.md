@@ -1,6 +1,8 @@
 # 🌾 Boli-Mandi — Voice-First Billing, Stock & Digital Khata for Small Businesses
 
-**Boli-Mandi** (*Livelihoods & Small Business*) is an offline-capable, voice-first billing, category stock, and digital credit ledger (*Digital Parchi & Khata*) application built in **pure vanilla HTML5, CSS3, and ES6+ JavaScript** for local Indian merchants—requiring **zero external frameworks, zero backend databases, and zero API keys**.
+**Boli-Mandi** (*Livelihoods & Small Business*) is an offline-capable, voice-first billing, category stock, and digital credit ledger (*Digital Parchi & Khata*) application built by **Vikas** (`Vikas785-cloud`) in **pure vanilla HTML5, CSS3, and ES6+ JavaScript** for local Indian merchants—requiring **zero external frameworks, zero backend databases, and zero API keys**.
+
+- **Repository:** https://github.com/Vikas785-cloud/boli-mandi
 
 ---
 
