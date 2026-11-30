@@ -1912,6 +1912,55 @@ test('W17: Kirana comma-free voice bill ("Sunitaji de kilo gehu 1kg sugar 5kg") 
   assert.strictEqual(updatedSugar.qtyAvailable, 45);
 });
 
+test('W18: Auth Wizard VoiceManager uses continuous=false and auto-advances Step 1 ("Vikas") on interim/final speech', async () => {
+  resetFresh();
+  const prevWebkit = globalThis.webkitSpeechRecognition;
+  let lastCtorInstance = null;
+  globalThis.webkitSpeechRecognition = class {
+    constructor() {
+      lastCtorInstance = this;
+    }
+    start() {
+      if (this.onstart) this.onstart();
+    }
+    stop() {
+      if (this.onend) this.onend();
+    }
+    abort() {}
+  };
+
+  try {
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+    const harness = mountMockAppUi();
+    try {
+      const { mockElements } = harness;
+      mockElements.get('authMicBtn').click();
+      assert.ok(lastCtorInstance);
+      assert.strictEqual(lastCtorInstance.continuous, false, 'Wizard voice Q&A must use continuous=false for instant single-word capture');
+
+      // Simulate Chrome returning interim "Vikas" first without isFinal
+      lastCtorInstance.onresult({
+        resultIndex: 0,
+        results: [{ isFinal: false, 0: { transcript: 'Vikas' } }]
+      });
+      assert.strictEqual(mockElements.get('authVoiceInput').value, 'Vikas');
+
+      // Wait ~950ms -> auto-advances Step 1 -> Step 2 cleanly without requiring manual Next click
+      await new Promise((r) => setTimeout(r, 980));
+      assert.strictEqual(mockElements.get('authOwnerInput').value, 'Vikas');
+      assert.ok(mockElements.get('authStepPill2').classList.contains('is-active'));
+    } finally {
+      harness.cleanup();
+    }
+  } finally {
+    if (prevWebkit === undefined) delete globalThis.webkitSpeechRecognition;
+    else globalThis.webkitSpeechRecognition = prevWebkit;
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+  }
+});
+
 runAll().catch((err) => {
   console.error(err);
   process.exit(1);

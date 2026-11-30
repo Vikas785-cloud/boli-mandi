@@ -201,6 +201,7 @@
   function startListening(callbacks) {
     const {
       lang = currentLang,
+      continuous = true,
       onStart,
       onInterim,
       onFinal,
@@ -235,6 +236,7 @@
     pausedForTts = false;
     activeCallbacks = {
       lang: currentLang,
+      continuous: Boolean(continuous),
       onStart,
       onInterim,
       onFinal,
@@ -272,7 +274,7 @@
       }
       recognition.lang = opts.lang;
       recognition.interimResults = true;
-      recognition.continuous = true;
+      recognition.continuous = opts.continuous !== false;
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
@@ -596,6 +598,7 @@
   class VoiceManager {
     constructor(options) {
       this.lang = (options && options.lang) || 'hi-IN';
+      this.continuous = options && options.continuous !== undefined ? Boolean(options.continuous) : true;
       this.onStateChange = options && typeof options.onStateChange === 'function' ? options.onStateChange : null;
       this.onResult = options && typeof options.onResult === 'function' ? options.onResult : null;
       this.onError = options && typeof options.onError === 'function' ? options.onError : null;
@@ -636,6 +639,7 @@
 
       return startListening({
         lang: this.lang,
+        continuous: this.continuous,
         onStart: () => {
           this.listening = true;
           if (this.onStateChange) this.onStateChange(true);

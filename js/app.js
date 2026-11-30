@@ -1083,15 +1083,25 @@
     Speech.clearAccumulatedTranscript?.();
 
     if (step < 4) {
+      clearTimeout(authInterimTimer);
+      authInterimTimer = null;
       state.loginStep = step + 1;
       updateAuthWizardUI();
       if (state.wizardActive && Speech.speakAuthWizardStep) {
-        Speech.speakAuthWizardStep(state.loginStep, authVoiceMgr);
+        Speech.speakAuthWizardStep(state.loginStep, authVoiceMgr, {
+          onEnd: () => {
+            if (state.wizardActive && authVoiceMgr && !authVoiceMgr.listening) {
+              authVoiceMgr.start();
+            }
+          }
+        });
       }
       return { ok: true, completed: false, nextStep: state.loginStep };
     }
 
     // Step 4 complete -> immediately log user into their isolated account
+    clearTimeout(authInterimTimer);
+    authInterimTimer = null;
     const payload = {
       ownerName: state.wizardData.ownerName || el.authOwnerInput?.value || '',
       shopName: state.wizardData.shopName || el.authShopInput?.value || '',
@@ -2218,25 +2228,56 @@
   // Voice Managers Initialization
   // ---------------------------------------------------------------------------
 
+  let authInterimTimer = null;
+
+  function isAuthPromptEcho(text) {
+    const lower = String(text || '').toLowerCase().trim();
+    if (!lower) return true;
+    return /^(?:apna\s+naam\s+boliye|apni\s+dukaan\s+ka\s+naam\s+boliye|apna\s+kaam\s+chuniye(?:\s+sabzi\s+kirana\s+dairy\s+ya\s+mandi)?|4\s+digit\s+pin\s+boliye|अपना\s+नाम\s+बोलिए|अपनी\s+दुकान\s+का\s+नाम\s+बोलिए)$/i.test(lower);
+  }
+
+  function submitWizardVoiceChunk(rawChunk, fromFinal) {
+    clearTimeout(authInterimTimer);
+    authInterimTimer = null;
+    const clean = String(rawChunk || '').trim();
+    if (!clean || isAuthPromptEcho(clean)) return;
+    if (fromFinal) {
+      handleAuthWizardStepAnswer(clean);
+      return;
+    }
+    const step = state.loginStep || 1;
+    const delay = step >= 3 ? 650 : 900;
+    authInterimTimer = setTimeout(() => {
+      authInterimTimer = null;
+      const candidate = (el.authVoiceInput?.value || clean).trim();
+      if (!candidate || isAuthPromptEcho(candidate)) return;
+      if (Parser.parseAuthWizardStep(state.loginStep || 1, candidate).ok) {
+        handleAuthWizardStepAnswer(candidate);
+      }
+    }, delay);
+  }
+
   function initVoiceManagers() {
     if (!Speech.VoiceManager) return;
 
     authVoiceMgr = new Speech.VoiceManager({
       lang: state.authVoiceLang,
+      continuous: false,
       onStateChange: (listening) => {
         if (el.authMicWrapper) el.authMicWrapper.classList.toggle('is-listening', listening);
         if (el.authMicStatus) {
           el.authMicStatus.textContent = listening
-            ? `Listening (Step ${state.loginStep}/4): ${WIZARD_STEP_HINTS[state.loginStep]?.prompt || ''}`
-            : 'Tap Mic to Start Guided Voice Q&A';
+            ? (state.uiLang === 'en'
+                ? `🔴 Listening (Step ${state.loginStep}/4) — Speak now`
+                : `🔴 सुन रहा हूँ (स्टेप ${state.loginStep}/4) — अभी बोलिए`)
+            : t('auth_mic_idle');
         }
       },
       onResult: ({ transcript, latestFinalChunk, isFinal }) => {
-        const displayChunk = latestFinalChunk || transcript;
+        const displayChunk = (latestFinalChunk || transcript || '').trim();
+        if (!displayChunk || isAuthPromptEcho(displayChunk)) return;
         if (el.authVoiceInput) el.authVoiceInput.value = displayChunk;
-        if (isFinal && displayChunk) {
-          handleAuthWizardStepAnswer(displayChunk);
-        }
+        submitWizardVoiceChunk(displayChunk, isFinal);
       },
       onError: (errMsg) => {
         if (el.authAlertBox) {
@@ -2359,13 +2400,13 @@
           state.wizardActive = true;
           if (el.authAlertBox) el.authAlertBox.classList.add('d-none');
           Speech.clearAccumulatedTranscript?.();
+          // Start recognition synchronously on click and keep mic live (prompt echoes filtered out cleanly)
           authVoiceMgr.start();
           if (Speech.speakAuthWizardStep && typeof window !== 'undefined' && Speech.isSynthesisSupported?.()) {
-            setTimeout(() => {
-              if (state.wizardActive) {
-                Speech.speakAuthWizardStep(state.loginStep, authVoiceMgr);
-              }
-            }, 120);
+            const promptObj = Speech.getAuthWizardPrompt?.(state.loginStep);
+            if (promptObj && Speech.speakText) {
+              Speech.speakText(promptObj.prompt);
+            }
           }
         }
       });
