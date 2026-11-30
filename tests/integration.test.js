@@ -1843,6 +1843,42 @@ test('W15: Persistent granted permission skips getUserMedia completely and not-a
   }
 });
 
+test('W16: Supported SpeechRecognition on file:// is not pre-blocked by ensureMicPermission', async () => {
+  const prevLoc = globalThis.location;
+  const prevSec = globalThis.isSecureContext;
+  const prevWebkit = globalThis.webkitSpeechRecognition;
+
+  globalThis.location = { protocol: 'file:', hostname: '' };
+  globalThis.isSecureContext = false;
+  globalThis.webkitSpeechRecognition = class {
+    start() { if (this.onstart) this.onstart(); }
+    stop() { if (this.onend) this.onend(); }
+    abort() {}
+  };
+  const restoreNav = setGlobalNavigatorMock({});
+
+  try {
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+    const FreshSpeech = globalThis.BoliMandi.Speech;
+
+    const perm = await FreshSpeech.ensureMicPermission();
+    assert.strictEqual(perm.ok, true);
+    const mgr = new FreshSpeech.VoiceManager({ lang: 'hi-IN' });
+    assert.strictEqual(mgr.start(), true);
+    assert.strictEqual(mgr.listening, true);
+    mgr.stop();
+  } finally {
+    globalThis.location = prevLoc;
+    globalThis.isSecureContext = prevSec;
+    if (prevWebkit === undefined) delete globalThis.webkitSpeechRecognition;
+    else globalThis.webkitSpeechRecognition = prevWebkit;
+    restoreNav();
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+  }
+});
+
 runAll().catch((err) => {
   console.error(err);
   process.exit(1);

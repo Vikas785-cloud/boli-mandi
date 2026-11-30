@@ -106,8 +106,12 @@
     if (!isRecognitionSupported()) {
       return { ok: false, state: 'unsupported', message: getUnsupportedReasonMessage() };
     }
-    if (isInsecureOriginForMic()) {
-      return { ok: false, state: 'insecure', message: getUnsupportedReasonMessage() };
+
+    // On file:// pages Chrome may hide mediaDevices/permissions persistence while webkitSpeechRecognition still works directly:
+    // allow SpeechRecognition to run natively rather than pre-blocking, and only advise localhost/HTTPS if SpeechRecognition actually rejects.
+    const mediaDevices = global.navigator && global.navigator.mediaDevices;
+    if (isInsecureOriginForMic() && (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function')) {
+      return { ok: true, state: 'direct' };
     }
 
     const permState = await queryMicPermissionState();
@@ -127,7 +131,6 @@
       return { ok: true, state: cachedPermissionState };
     }
 
-    const mediaDevices = global.navigator && global.navigator.mediaDevices;
     if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
       return { ok: true, state: cachedPermissionState };
     }
