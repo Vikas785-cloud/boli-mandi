@@ -1912,12 +1912,14 @@ test('W17: Kirana comma-free voice bill ("Sunitaji de kilo gehu 1kg sugar 5kg") 
   assert.strictEqual(updatedSugar.qtyAvailable, 45);
 });
 
-test('W18: Auth Wizard VoiceManager uses continuous=false and auto-advances Step 1 ("Vikas") on interim/final speech', async () => {
+test('W18: Persistent SpeechRecognition + 1.3s silence auto-commit + full 4-step voice login auto-progression', async () => {
   resetFresh();
   const prevWebkit = globalThis.webkitSpeechRecognition;
+  let ctorCount = 0;
   let lastCtorInstance = null;
   globalThis.webkitSpeechRecognition = class {
     constructor() {
+      ctorCount += 1;
       lastCtorInstance = this;
     }
     start() {
@@ -1926,36 +1928,153 @@ test('W18: Auth Wizard VoiceManager uses continuous=false and auto-advances Step
     stop() {
       if (this.onend) this.onend();
     }
-    abort() {}
+    abort() {
+      if (this.onend) this.onend();
+    }
   };
 
   try {
     delete require.cache[require.resolve('../js/speech.js')];
     require('../js/speech.js');
+    const Speech = globalThis.BoliMandi.Speech;
     const harness = mountMockAppUi();
     try {
       const { mockElements } = harness;
       mockElements.get('authMicBtn').click();
       assert.ok(lastCtorInstance);
-      assert.strictEqual(lastCtorInstance.continuous, false, 'Wizard voice Q&A must use continuous=false for instant single-word capture');
+      assert.strictEqual(ctorCount, 1, 'Should construct a single persistent SpeechRecognition instance');
+      assert.strictEqual(lastCtorInstance.interimResults, true);
+      assert.strictEqual(lastCtorInstance.maxAlternatives, 3);
 
-      // Simulate Chrome returning interim "Vikas" first without isFinal
+      // Step 1: Simulate Chrome returning interim "Mera naam Vikas hai" without isFinal
       lastCtorInstance.onresult({
         resultIndex: 0,
-        results: [{ isFinal: false, 0: { transcript: 'Vikas' } }]
+        results: [{ isFinal: false, 0: { transcript: 'Mera naam Vikas hai' } }]
       });
-      assert.strictEqual(mockElements.get('authVoiceInput').value, 'Vikas');
+      assert.strictEqual(mockElements.get('authVoiceInput').value, 'Mera naam Vikas hai');
 
-      // Wait ~950ms -> auto-advances Step 1 -> Step 2 cleanly without requiring manual Next click
-      await new Promise((r) => setTimeout(r, 980));
+      // Wait ~1.4s -> 1.3s silence auto-commit promotes interim speech and auto-advances Step 1 -> Step 2
+      await new Promise((r) => setTimeout(r, 1400));
       assert.strictEqual(mockElements.get('authOwnerInput').value, 'Vikas');
       assert.ok(mockElements.get('authStepPill2').classList.contains('is-active'));
+
+      // Step 2 -> Step 3 (shop name)
+      lastCtorInstance.onresult({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: 'Sharma General Store' } }]
+      });
+      assert.strictEqual(mockElements.get('authShopInput').value, 'Sharma General Store');
+      assert.ok(mockElements.get('authStepPill3').classList.contains('is-active'));
+
+      // Step 3 -> Step 4 (business type)
+      lastCtorInstance.onresult({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: 'kirana dukaan' } }]
+      });
+      assert.strictEqual(mockElements.get('authBusinessSelect').value, 'kirana');
+      assert.ok(mockElements.get('authStepPill4').classList.contains('is-active'));
+
+      // Step 4 -> Auto-Login into workspace & saved to accounts
+      lastCtorInstance.onresult({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: 'ek do teen char' } }]
+      });
+      assert.strictEqual(ctorCount, 1, 'Same single SpeechRecognition instance reused across all steps');
+      assert.strictEqual(Storage.listAccounts().some((a) => a.ownerName === 'Vikas' && a.pin === '1234'), true);
+      assert.strictEqual(Storage.getActiveAccount()?.ownerName, 'Vikas');
+      assert.strictEqual(Storage.getActiveAccount()?.businessType, 'kirana');
+      assert.strictEqual(document.body.classList.contains('is-auth-mode'), false);
     } finally {
       harness.cleanup();
     }
   } finally {
     if (prevWebkit === undefined) delete globalThis.webkitSpeechRecognition;
     else globalThis.webkitSpeechRecognition = prevWebkit;
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+  }
+});
+
+test('W19: Speech.ensureMicPermission requests getUserMedia once, releases tracks, and speakAndListen avoids TTS stall', async () => {
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const prevSynth = globalThis.speechSynthesis;
+  const prevUtter = globalThis.SpeechSynthesisUtterance;
+  const prevWebkit = globalThis.webkitSpeechRecognition;
+  let gumCalls = 0;
+  let tracksStopped = 0;
+  let speakCalls = 0;
+
+  globalThis.webkitSpeechRecognition = class {
+    start() { if (this.onstart) this.onstart(); }
+    stop() { if (this.onend) this.onend(); }
+    abort() { if (this.onend) this.onend(); }
+  };
+
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    writable: true,
+    value: {
+      permissions: {
+        query: async () => ({ state: 'prompt' })
+      },
+      mediaDevices: {
+        getUserMedia: async () => {
+          gumCalls += 1;
+          return {
+            getTracks: () => [{ stop: () => { tracksStopped += 1; } }]
+          };
+        }
+      }
+    }
+  });
+
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) {
+      this.text = text;
+    }
+  };
+  globalThis.speechSynthesis = {
+    getVoices: () => [{ lang: 'hi-IN', name: 'Test Hindi' }],
+    cancel: () => {},
+    speak: (u) => {
+      speakCalls += 1;
+      if (u.onend) setTimeout(() => u.onend(), 20);
+    }
+  };
+
+  try {
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+    const Speech = globalThis.BoliMandi.Speech;
+
+    const p1 = await Speech.ensureMicPermission();
+    const p2 = await Speech.ensureMicPermission();
+    assert.strictEqual(p1.ok, true);
+    assert.strictEqual(p2.ok, true);
+    assert.strictEqual(gumCalls, 1, 'getUserMedia must only be called once');
+    assert.strictEqual(tracksStopped, 1, 'MediaStream tracks must be stopped immediately');
+    assert.strictEqual(Speech.isMicGranted(), true);
+
+    let resumed = false;
+    await new Promise((resolve) => {
+      Speech.speakAndListen('Apna naam boliye', 'hi-IN', true, {
+        onEnd: () => {
+          resumed = true;
+          resolve();
+        }
+      });
+    });
+    assert.strictEqual(speakCalls, 1);
+    assert.strictEqual(resumed, true);
+  } finally {
+    if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
+    else delete globalThis.navigator;
+    if (prevWebkit === undefined) delete globalThis.webkitSpeechRecognition;
+    else globalThis.webkitSpeechRecognition = prevWebkit;
+    if (prevSynth === undefined) delete globalThis.speechSynthesis;
+    else globalThis.speechSynthesis = prevSynth;
+    if (prevUtter === undefined) delete globalThis.SpeechSynthesisUtterance;
+    else globalThis.SpeechSynthesisUtterance = prevUtter;
     delete require.cache[require.resolve('../js/speech.js')];
     require('../js/speech.js');
   }

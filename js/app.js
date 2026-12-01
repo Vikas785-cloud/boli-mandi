@@ -784,7 +784,7 @@
       logout_modal_title: 'Confirm Logout (लॉगआउट पुष्टि)',
       logout_stay_btn: 'Stay Logged In (रुकें)',
       logout_confirm_btn: '🔄 Yes, Log Out (लॉगआउट करें)',
-      file_tip_banner: 'Tip: Open on http://localhost:3000 (or HTTPS) so your browser remembers microphone permission permanently.'
+      file_tip_banner: 'Open http://localhost:3000 so Chrome saves microphone permission permanently.'
     }
   };
 
@@ -987,11 +987,16 @@
   // ---------------------------------------------------------------------------
 
   const WIZARD_STEP_HINTS = {
-    1: { label: 'Owner Name', prompt: 'Apna naam boliye', placeholder: 'e.g. Mera naam Vikas hai' },
-    2: { label: 'Shop Name', prompt: 'Apni dukaan ka naam boliye', placeholder: 'e.g. Meri dukaan ka naam Vikas Sabzi Bhandar hai' },
-    3: { label: 'Business Type', prompt: 'Apna kaam chuniye: Sabzi, Kirana, Dairy, ya Mandi', placeholder: 'Say Sabzi, Kirana, Dairy, or Mandi' },
-    4: { label: '4-Digit PIN', prompt: '4 digit PIN boliye', placeholder: 'e.g. 1234' }
+    1: { label: 'Owner Name', prompt: 'Apna naam boliye', enPrompt: 'Speak your name', placeholder: 'e.g. Mera naam Vikas hai' },
+    2: { label: 'Shop Name', prompt: 'Apni dukaan ka naam boliye', enPrompt: 'Speak your shop name', placeholder: 'e.g. Meri dukaan ka naam Vikas Sabzi Bhandar hai' },
+    3: { label: 'Business Type', prompt: 'Kaam chuniye: Sabzi, Kirana, Dairy, ya Mandi', enPrompt: 'Choose business: Vegetable, Kirana, Dairy, or Mandi', placeholder: 'Say Sabzi, Kirana, Dairy, or Mandi' },
+    4: { label: '4-Digit PIN', prompt: '4 digit PIN boliye', enPrompt: 'Speak your 4 digit PIN', placeholder: 'e.g. 1234' }
   };
+
+  function getActiveWizardPromptText(step) {
+    const info = WIZARD_STEP_HINTS[step] || WIZARD_STEP_HINTS[1];
+    return state.uiLang === 'en' ? (info.enPrompt || info.prompt) : info.prompt;
+  }
 
   function updateAuthWizardUI() {
     const step = state.loginStep || 1;
@@ -1018,7 +1023,7 @@
         : `स्टेप ${step} / 4 • ${stepLabel}`;
     }
     if (el.authWizardQuestion) {
-      el.authWizardQuestion.textContent = `“${info.prompt}”`;
+      el.authWizardQuestion.textContent = `“${getActiveWizardPromptText(step)}”`;
     }
     if (el.authVoiceInput) {
       el.authVoiceInput.placeholder = info.placeholder;
@@ -1040,7 +1045,7 @@
     if (el.authAlertBox) el.authAlertBox.classList.add('d-none');
     updateAuthWizardUI();
     if (speakFirstQuestion && Speech.speakAuthWizardStep) {
-      Speech.speakAuthWizardStep(1, authVoiceMgr);
+      Speech.speakAuthWizardStep(1, authVoiceMgr, { lang: state.authVoiceLang });
     }
   }
 
@@ -1054,10 +1059,17 @@
     if (!parsed.ok) {
       if (el.authAlertBox) {
         el.authAlertBox.classList.remove('d-none');
-        el.authAlertBox.textContent = `⚠️ Step ${step}: ${WIZARD_STEP_HINTS[step].prompt}`;
+        el.authAlertBox.textContent = `⚠️ Step ${step}: ${getActiveWizardPromptText(step)}`;
       }
       if (state.wizardActive && Speech.speakAuthWizardStep) {
-        Speech.speakAuthWizardStep(step, authVoiceMgr);
+        Speech.speakAuthWizardStep(step, authVoiceMgr, {
+          lang: state.authVoiceLang,
+          onEnd: () => {
+            if (state.wizardActive && authVoiceMgr && !authVoiceMgr.listening) {
+              authVoiceMgr.start();
+            }
+          }
+        });
       }
       return { ok: false };
     }
@@ -1066,29 +1078,40 @@
 
     if (step === 1) {
       state.wizardData.ownerName = parsed.value;
-      if (el.authOwnerInput) el.authOwnerInput.value = parsed.value;
+      if (el.authOwnerInput) {
+        el.authOwnerInput.value = parsed.value;
+        flashElement(el.authOwnerInput);
+      }
     } else if (step === 2) {
       state.wizardData.shopName = parsed.value;
-      if (el.authShopInput) el.authShopInput.value = parsed.value;
+      if (el.authShopInput) {
+        el.authShopInput.value = parsed.value;
+        flashElement(el.authShopInput);
+      }
     } else if (step === 3) {
       state.wizardData.businessType = parsed.value;
       state.wizardData.businessTypeSelected = true;
-      if (el.authBusinessSelect) el.authBusinessSelect.value = parsed.value;
+      if (el.authBusinessSelect) {
+        el.authBusinessSelect.value = parsed.value;
+        flashElement(el.authBusinessSelect);
+      }
     } else if (step === 4) {
       state.wizardData.pin = parsed.value;
-      if (el.authPinInput) el.authPinInput.value = parsed.value;
+      if (el.authPinInput) {
+        el.authPinInput.value = parsed.value;
+        flashElement(el.authPinInput);
+      }
     }
 
     if (el.authVoiceInput) el.authVoiceInput.value = '';
     Speech.clearAccumulatedTranscript?.();
 
     if (step < 4) {
-      clearTimeout(authInterimTimer);
-      authInterimTimer = null;
       state.loginStep = step + 1;
       updateAuthWizardUI();
       if (state.wizardActive && Speech.speakAuthWizardStep) {
         Speech.speakAuthWizardStep(state.loginStep, authVoiceMgr, {
+          lang: state.authVoiceLang,
           onEnd: () => {
             if (state.wizardActive && authVoiceMgr && !authVoiceMgr.listening) {
               authVoiceMgr.start();
@@ -1099,9 +1122,7 @@
       return { ok: true, completed: false, nextStep: state.loginStep };
     }
 
-    // Step 4 complete -> immediately log user into their isolated account
-    clearTimeout(authInterimTimer);
-    authInterimTimer = null;
+    // Step 4 complete -> save shop and automatically log user into the workspace
     const payload = {
       ownerName: state.wizardData.ownerName || el.authOwnerInput?.value || '',
       shopName: state.wizardData.shopName || el.authShopInput?.value || '',
@@ -1112,6 +1133,7 @@
     if (res.ok) {
       state.wizardActive = false;
       if (authVoiceMgr && authVoiceMgr.listening) authVoiceMgr.stop();
+      renderSavedAccounts();
       enterAccountWorkspace(res.account);
       return { ok: true, completed: true, account: res.account };
     }
@@ -1120,12 +1142,11 @@
       el.authAlertBox.classList.remove('d-none');
       el.authAlertBox.textContent = `⚠️ ${res.error}`;
     }
-    if (state.wizardActive && Speech.speakText) {
-      if (authVoiceMgr && authVoiceMgr.listening) authVoiceMgr.pauseForTTS();
-      Speech.speakText(res.error || '4 digit PIN boliye', {
-        onEnd: () => {
-          Speech.clearAccumulatedTranscript?.();
-          if (authVoiceMgr) authVoiceMgr.resumeAfterTTS();
+    if (state.wizardActive && Speech.speakAndListen) {
+      Speech.speakAndListen(res.error || '4 digit PIN boliye', state.authVoiceLang, () => {
+        Speech.clearAccumulatedTranscript?.();
+        if (state.wizardActive && authVoiceMgr && !authVoiceMgr.listening) {
+          authVoiceMgr.start();
         }
       });
     }
@@ -2228,33 +2249,10 @@
   // Voice Managers Initialization
   // ---------------------------------------------------------------------------
 
-  let authInterimTimer = null;
-
   function isAuthPromptEcho(text) {
-    const lower = String(text || '').toLowerCase().trim();
+    const lower = String(text || '').toLowerCase().trim().replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (!lower) return true;
-    return /^(?:apna\s+naam\s+boliye|apni\s+dukaan\s+ka\s+naam\s+boliye|apna\s+kaam\s+chuniye(?:\s+sabzi\s+kirana\s+dairy\s+ya\s+mandi)?|4\s+digit\s+pin\s+boliye|अपना\s+नाम\s+बोलिए|अपनी\s+दुकान\s+का\s+नाम\s+बोलिए)$/i.test(lower);
-  }
-
-  function submitWizardVoiceChunk(rawChunk, fromFinal) {
-    clearTimeout(authInterimTimer);
-    authInterimTimer = null;
-    const clean = String(rawChunk || '').trim();
-    if (!clean || isAuthPromptEcho(clean)) return;
-    if (fromFinal) {
-      handleAuthWizardStepAnswer(clean);
-      return;
-    }
-    const step = state.loginStep || 1;
-    const delay = step >= 3 ? 650 : 900;
-    authInterimTimer = setTimeout(() => {
-      authInterimTimer = null;
-      const candidate = (el.authVoiceInput?.value || clean).trim();
-      if (!candidate || isAuthPromptEcho(candidate)) return;
-      if (Parser.parseAuthWizardStep(state.loginStep || 1, candidate).ok) {
-        handleAuthWizardStepAnswer(candidate);
-      }
-    }, delay);
+    return /^(?:apna naam boliye|apni dukaan ka naam boliye|apna kaam chuniye(?: sabzi kirana dairy ya mandi)?|kaam chuniye(?: sabzi kirana dairy ya mandi)?|4 digit pin boliye|speak your name|speak your shop name|choose business(?: vegetable kirana dairy or mandi)?|speak your 4 digit pin|अपना नाम बोलिए|अपनी दुकान का नाम बोलिए)$/i.test(lower);
   }
 
   function initVoiceManagers() {
@@ -2262,7 +2260,7 @@
 
     authVoiceMgr = new Speech.VoiceManager({
       lang: state.authVoiceLang,
-      continuous: false,
+      continuous: true,
       onStateChange: (listening) => {
         if (el.authMicWrapper) el.authMicWrapper.classList.toggle('is-listening', listening);
         if (el.authMicStatus) {
@@ -2277,7 +2275,9 @@
         const displayChunk = (latestFinalChunk || transcript || '').trim();
         if (!displayChunk || isAuthPromptEcho(displayChunk)) return;
         if (el.authVoiceInput) el.authVoiceInput.value = displayChunk;
-        submitWizardVoiceChunk(displayChunk, isFinal);
+        if (isFinal) {
+          handleAuthWizardStepAnswer(displayChunk);
+        }
       },
       onError: (errMsg) => {
         if (el.authAlertBox) {
@@ -2354,8 +2354,24 @@
       if (onUnsupported) onUnsupported();
       return;
     }
-    // Always invoke SpeechRecognition synchronously inside the user click gesture in Chrome
-    // (awaiting getUserMedia + track.stop() before recognition.start() causes Chrome 'aborted' / WASAPI races)
+    if (Speech.canFastStartSync && Speech.canFastStartSync()) {
+      if (onReady) onReady();
+      return;
+    }
+    if (Speech.ensureMicPermission) {
+      Speech.ensureMicPermission().then((perm) => {
+        if (perm && !perm.ok) {
+          if (onError) onError(perm.message || 'Microphone access denied.');
+          return;
+        }
+        if (perm && perm.prompted && typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
+          window.setTimeout(() => { if (onReady) onReady(); }, 60);
+        } else if (onReady) {
+          onReady();
+        }
+      });
+      return;
+    }
     if (onReady) onReady();
   }
 
@@ -2374,6 +2390,7 @@
       if (authVoiceMgr && authVoiceMgr.listening) {
         state.wizardActive = false;
         authVoiceMgr.stop();
+        Speech.stopSpeaking?.();
         return;
       }
       startMicSafely(authVoiceMgr, {
@@ -2386,7 +2403,7 @@
             el.authAlertBox.classList.remove('d-none');
             el.authAlertBox.textContent = `ℹ️ ${msg}`;
           }
-          Speech.speakAuthWizardStep?.(state.loginStep, null);
+          Speech.speakAuthWizardStep?.(state.loginStep, null, { lang: state.authVoiceLang });
           el.authVoiceInput?.focus();
         },
         onError: (errMsg) => {
@@ -2400,13 +2417,17 @@
           state.wizardActive = true;
           if (el.authAlertBox) el.authAlertBox.classList.add('d-none');
           Speech.clearAccumulatedTranscript?.();
-          // Start recognition synchronously on click and keep mic live (prompt echoes filtered out cleanly)
-          authVoiceMgr.start();
-          if (Speech.speakAuthWizardStep && typeof window !== 'undefined' && Speech.isSynthesisSupported?.()) {
-            const promptObj = Speech.getAuthWizardPrompt?.(state.loginStep);
-            if (promptObj && Speech.speakText) {
-              Speech.speakText(promptObj.prompt);
-            }
+          if (Speech.speakAuthWizardStep) {
+            Speech.speakAuthWizardStep(state.loginStep, authVoiceMgr, {
+              lang: state.authVoiceLang,
+              onEnd: () => {
+                if (state.wizardActive && authVoiceMgr && !authVoiceMgr.listening) {
+                  authVoiceMgr.start();
+                }
+              }
+            });
+          } else {
+            authVoiceMgr.start();
           }
         }
       });
@@ -2418,7 +2439,14 @@
       state.loginStep = Number(pill.getAttribute('data-wizard-step')) || 1;
       updateAuthWizardUI();
       if (state.wizardActive) {
-        Speech.speakAuthWizardStep?.(state.loginStep, authVoiceMgr);
+        Speech.speakAuthWizardStep?.(state.loginStep, authVoiceMgr, {
+          lang: state.authVoiceLang,
+          onEnd: () => {
+            if (state.wizardActive && authVoiceMgr && !authVoiceMgr.listening) {
+              authVoiceMgr.start();
+            }
+          }
+        });
       }
       el.authVoiceInput?.focus();
     });

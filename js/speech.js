@@ -32,11 +32,21 @@
   // Session permission & reuse tracking to prevent repeated browser mic prompts
   let cachedPermissionState = 'unknown'; // 'unknown' | 'prompt' | 'granted' | 'denied'
   let permissionWatcherBound = false;
-  let micPermissionGranted = false;
+  let micGranted = false;
   let warmupPromise = null;
   let confirmedStartInSession = false;
   let consecutiveSilenceRestarts = 0;
   const MAX_SILENCE_RESTARTS = 2;
+  let silenceCommitTimer = null;
+  let pendingInterimText = '';
+  const SILENCE_COMMIT_MS = 1300;
+
+  function clearSilenceCommitTimer() {
+    if (silenceCommitTimer) {
+      clearTimeout(silenceCommitTimer);
+      silenceCommitTimer = null;
+    }
+  }
 
   function isInsecureOriginForMic() {
     try {
@@ -50,7 +60,7 @@
   }
 
   function releaseMicWarmup() {
-    micPermissionGranted = false;
+    micGranted = false;
   }
 
   async function queryMicPermissionState() {
@@ -63,16 +73,16 @@
       if (status && status.state) {
         cachedPermissionState = status.state;
         if (cachedPermissionState === 'granted') {
-          micPermissionGranted = true;
+          micGranted = true;
         }
         if (!permissionWatcherBound) {
           permissionWatcherBound = true;
           status.onchange = () => {
             cachedPermissionState = status.state || cachedPermissionState;
             if (cachedPermissionState === 'granted') {
-              micPermissionGranted = true;
+              micGranted = true;
             } else if (cachedPermissionState === 'denied') {
-              micPermissionGranted = false;
+              micGranted = false;
               shouldKeepListening = false;
             }
           };
@@ -88,7 +98,7 @@
   function canFastStartSync() {
     const hasGetUserMedia = Boolean(global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === 'function');
     if (!hasGetUserMedia) return true;
-    if (cachedPermissionState === 'granted' || micPermissionGranted) return true;
+    if (cachedPermissionState === 'granted' || micGranted) return true;
     return false;
   }
 
@@ -97,7 +107,6 @@
       return { ok: false, state: 'unsupported', message: getUnsupportedReasonMessage() };
     }
 
-    // On file:// pages Chrome may hide mediaDevices/permissions persistence while webkitSpeechRecognition still works directly
     const mediaDevices = global.navigator && global.navigator.mediaDevices;
     if (isInsecureOriginForMic() && (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function')) {
       return { ok: true, state: 'direct' };
@@ -105,15 +114,15 @@
 
     const permState = await queryMicPermissionState();
     if (permState === 'denied') {
-      micPermissionGranted = false;
+      micGranted = false;
       return {
         ok: false,
         state: 'denied',
         message: 'Mic permission denied. Click Allow on the microphone/lock icon in your browser address bar.'
       };
     }
-    if (permState === 'granted' || micPermissionGranted) {
-      micPermissionGranted = true;
+    if (permState === 'granted' || micGranted) {
+      micGranted = true;
       return { ok: true, state: 'granted' };
     }
 
@@ -121,10 +130,10 @@
       return { ok: true, state: cachedPermissionState };
     }
 
+    // Only request getUserMedia once when permission is still 'prompt'
     if (!warmupPromise) {
       warmupPromise = mediaDevices.getUserMedia({ audio: true })
         .then(async (stream) => {
-          // Immediately release hardware tracks after verifying microphone permission
           try {
             if (stream && typeof stream.getTracks === 'function') {
               stream.getTracks().forEach((t) => t.stop());
@@ -132,7 +141,7 @@
           } catch (_) {
             // ignore
           }
-          micPermissionGranted = true;
+          micGranted = true;
           const postState = await queryMicPermissionState();
           return { ok: true, state: postState === 'granted' ? 'granted' : 'prompt' };
         })
@@ -140,7 +149,7 @@
           const name = String(err?.name || '');
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
             cachedPermissionState = 'denied';
-            micPermissionGranted = false;
+            micGranted = false;
             return {
               ok: false,
               state: 'denied',
@@ -154,7 +163,7 @@
               message: 'No microphone detected on this device. Connect a mic or use the editable text box.'
             };
           }
-          micPermissionGranted = true;
+          micGranted = true;
           return { ok: true, state: cachedPermissionState, fallbackToSpeech: true };
         })
         .finally(() => {
@@ -231,6 +240,8 @@
     currentLang = lang;
     fallbackAttempted = false;
     accumulatedFinal = '';
+    pendingInterimText = '';
+    clearSilenceCommitTimer();
     consecutiveSilenceRestarts = 0;
     shouldKeepListening = true;
     pausedForTts = false;
@@ -250,10 +261,10 @@
 
   function canAutoRestartMic() {
     if (!shouldKeepListening || pausedForTts) return false;
-    if (cachedPermissionState === 'denied' || (cachedPermissionState === 'prompt' && !micPermissionGranted)) {
+    if (cachedPermissionState === 'denied' || (cachedPermissionState === 'prompt' && !micGranted)) {
       return false;
     }
-    return cachedPermissionState === 'granted' || micPermissionGranted || confirmedStartInSession;
+    return cachedPermissionState === 'granted' || micGranted || confirmedStartInSession;
   }
 
   function launchRecognition(opts, forceRecreate) {
@@ -261,13 +272,14 @@
       clearTimeout(restartTimer);
       restartTimer = null;
     }
+    clearSilenceCommitTimer();
     const SpeechRecognitionCtor = getRecognitionCtor();
     if (!SpeechRecognitionCtor) {
       if (opts.onError) opts.onError('unsupported', getUnsupportedReasonMessage());
       return false;
     }
     try {
-      // Reuse the existing recognition object cleanly across starts so browsers do not treat every turn as a brand-new mic request
+      // Reuse ONE persistent SpeechRecognition instance across starts so browsers never re-prompt inside restart loops
       if (!recognition || recognitionCtorRef !== SpeechRecognitionCtor || forceRecreate) {
         recognition = new SpeechRecognitionCtor();
         recognitionCtorRef = SpeechRecognitionCtor;
@@ -275,7 +287,7 @@
       recognition.lang = opts.lang;
       recognition.interimResults = true;
       recognition.continuous = opts.continuous !== false;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 3;
 
       recognition.onstart = () => {
         if (pausedForTts) {
@@ -289,7 +301,7 @@
         }
         isListening = true;
         confirmedStartInSession = true;
-        micPermissionGranted = true;
+        micGranted = true;
         if (cachedPermissionState === 'unknown') {
           cachedPermissionState = 'granted';
         }
@@ -301,33 +313,66 @@
           return;
         }
         consecutiveSilenceRestarts = 0;
+        clearSilenceCommitTimer();
+
         let interimText = '';
         let latestFinalChunk = '';
         let gotFinal = false;
 
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const result = event.results[i];
-          const text = result[0]?.transcript || '';
+          const text = (
+            (result[0] && result[0].transcript) ||
+            (result[1] && result[1].transcript) ||
+            (result[2] && result[2].transcript) ||
+            ''
+          ).trim();
+          if (!text) continue;
           if (result.isFinal) {
             gotFinal = true;
             latestFinalChunk = (latestFinalChunk + ' ' + text).trim();
             accumulatedFinal = (accumulatedFinal + ' ' + text).trim();
           } else {
-            interimText += text;
+            interimText = (interimText + ' ' + text).trim();
           }
         }
+
+        if (gotFinal) {
+          pendingInterimText = '';
+        } else {
+          pendingInterimText = interimText;
+        }
+
+        const combined = (accumulatedFinal + ' ' + interimText).trim();
         if (opts.onInterim) {
-          opts.onInterim((accumulatedFinal + ' ' + interimText).trim(), accumulatedFinal, interimText);
+          opts.onInterim(combined, accumulatedFinal, interimText);
         }
         if (gotFinal && opts.onFinal) {
           opts.onFinal(accumulatedFinal, latestFinalChunk);
+          return;
+        }
+
+        // 1.3-second silence auto-commit timer when Chrome holds short utterances in interim state
+        if (!gotFinal && pendingInterimText && opts.onFinal) {
+          silenceCommitTimer = setTimeout(() => {
+            silenceCommitTimer = null;
+            const committedChunk = pendingInterimText.trim();
+            if (!committedChunk || pausedForTts) return;
+            pendingInterimText = '';
+            accumulatedFinal = (accumulatedFinal + ' ' + committedChunk).trim();
+            opts.onFinal(accumulatedFinal, committedChunk);
+          }, SILENCE_COMMIT_MS);
+          if (silenceCommitTimer && typeof silenceCommitTimer.unref === 'function') {
+            silenceCommitTimer.unref();
+          }
         }
       };
 
       recognition.onerror = (event) => {
         const code = event?.error || 'unknown';
+        clearSilenceCommitTimer();
 
-        if (code === 'language-not-supported' && opts.lang === 'hi-IN' && !fallbackAttempted && (cachedPermissionState === 'granted' || confirmedStartInSession || micPermissionGranted)) {
+        if (code === 'language-not-supported' && opts.lang === 'hi-IN' && !fallbackAttempted && (cachedPermissionState === 'granted' || confirmedStartInSession || micGranted)) {
           fallbackAttempted = true;
           currentLang = 'en-IN';
           opts.lang = 'en-IN';
@@ -349,7 +394,6 @@
 
         if (code === 'aborted') {
           isListening = false;
-          recognition = null;
           if (!pausedForTts) {
             shouldKeepListening = false;
             if (opts.onEnd) opts.onEnd(accumulatedFinal);
@@ -359,14 +403,13 @@
 
         shouldKeepListening = false;
         isListening = false;
-        recognition = null;
         let msg = 'Microphone error (' + code + '). You can type or click a 1-Click Sample Command.';
         if (code === 'not-allowed' || code === 'permission-denied' || code === 'service-not-allowed') {
           cachedPermissionState = 'denied';
           confirmedStartInSession = false;
           releaseMicWarmup();
           msg = isInsecureOriginForMic()
-            ? 'Microphone access blocked. Click Allow in your browser address bar, or open http://localhost:3000 (or HTTPS) so permissions stay allowed.'
+            ? 'Microphone access blocked. Click Allow in your browser address bar, or open http://localhost:3000 so Chrome saves microphone permission permanently.'
             : 'Microphone permission denied. Please click Allow on the microphone/lock icon in your browser address bar.';
         } else if (code === 'no-speech') {
           if (opts.onEnd) opts.onEnd(accumulatedFinal);
@@ -381,6 +424,18 @@
 
       recognition.onend = () => {
         isListening = false;
+        clearSilenceCommitTimer();
+
+        // Flush any uncommitted interim speech immediately when Chrome closes an utterance cleanly
+        if (!pausedForTts && pendingInterimText) {
+          const chunk = pendingInterimText.trim();
+          pendingInterimText = '';
+          if (chunk) {
+            accumulatedFinal = (accumulatedFinal + ' ' + chunk).trim();
+            if (opts.onFinal) opts.onFinal(accumulatedFinal, chunk);
+          }
+        }
+
         if (pausedForTts) {
           return;
         }
@@ -390,7 +445,7 @@
             if (canAutoRestartMic()) {
               launchRecognition(activeCallbacks, false);
             }
-          }, 180);
+          }, 150);
           return;
         }
         shouldKeepListening = false;
@@ -422,6 +477,8 @@
   function stopListening() {
     shouldKeepListening = false;
     pausedForTts = false;
+    pendingInterimText = '';
+    clearSilenceCommitTimer();
     if (restartTimer) {
       clearTimeout(restartTimer);
       restartTimer = null;
@@ -497,9 +554,53 @@
     return `${details.partyName} ka koi udhaar baaki nahi hai, poora hisaab chukta hai.`;
   }
 
-  function speakText(text, callbacks) {
+  /**
+   * Speaks prompt text via speechSynthesis while pausing/aborting active recognition
+   * to prevent speaker echo, with a safety fallback timer if Chrome stalls onend.
+   */
+  function speakAndListen(text, lang, resumeAfter, callbacks) {
     const { onStart, onEnd, onError } = callbacks || {};
+    const targetLang = typeof lang === 'string' && lang ? lang : 'hi-IN';
+
+    if (shouldKeepListening && recognition && isListening) {
+      pausedForTts = true;
+      clearSilenceCommitTimer();
+      pendingInterimText = '';
+      try {
+        recognition.abort();
+      } catch (_) {
+        try {
+          recognition.stop();
+        } catch (_err) {
+          // ignore
+        }
+      }
+      isListening = false;
+    }
+
+    const resumeNow = () => {
+      const wasPaused = pausedForTts;
+      pausedForTts = false;
+      if (typeof resumeAfter === 'function') {
+        resumeAfter();
+      } else if (wasPaused && canAutoRestartMic() && activeCallbacks && !isListening && !restartTimer) {
+        restartTimer = setTimeout(() => {
+          restartTimer = null;
+          if (canAutoRestartMic() && !isListening) {
+            launchRecognition(activeCallbacks, false);
+          }
+        }, 150);
+      }
+      if (typeof onEnd === 'function') onEnd();
+    };
+
+    if (!text) {
+      resumeNow();
+      return false;
+    }
+
     if (!isSynthesisSupported()) {
+      resumeNow();
       if (onError) onError('Text-to-Speech is not supported in this browser.');
       return false;
     }
@@ -509,45 +610,21 @@
       synth.cancel();
     }
 
-    if (!text) return false;
-
-    // Pause continuous recognition briefly while TTS speaks to avoid self-echo
-    if (shouldKeepListening && recognition && isListening) {
-      pausedForTts = true;
-      try {
-        recognition.stop();
-      } catch (_) {
-        // ignore
-      }
-    }
-
-    const resumeIfNeeded = () => {
-      if (pausedForTts) {
-        pausedForTts = false;
-        if (canAutoRestartMic() && activeCallbacks && !isListening && !restartTimer) {
-          restartTimer = setTimeout(() => {
-            restartTimer = null;
-            if (canAutoRestartMic() && !isListening) {
-              launchRecognition(activeCallbacks, false);
-            }
-          }, 220);
-        }
-      }
-    };
-
     const utterance = new global.SpeechSynthesisUtterance(text);
-    utterance.lang = 'hi-IN';
+    utterance.lang = targetLang;
     utterance.rate = 0.96;
     utterance.pitch = 1.0;
 
     const voices = synth.getVoices ? synth.getVoices() : [];
-    const hindiVoice =
+    const langPrefix = targetLang.toLowerCase().slice(0, 2);
+    const matchingVoice =
+      voices.find((v) => v.lang && v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix)) ||
       voices.find((v) => v.lang && v.lang.toLowerCase() === 'hi-in') ||
-      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('hi')) ||
       voices.find((v) => v.lang && v.lang.toLowerCase() === 'en-in');
 
-    if (hindiVoice) {
-      utterance.voice = hindiVoice;
+    if (matchingVoice) {
+      utterance.voice = matchingVoice;
     }
 
     let settled = false;
@@ -559,8 +636,7 @@
         clearTimeout(fallbackTtsTimer);
         fallbackTtsTimer = null;
       }
-      resumeIfNeeded();
-      if (onEnd) onEnd();
+      resumeNow();
     };
 
     utterance.onstart = () => {
@@ -569,13 +645,18 @@
     utterance.onend = finishUtterance;
     utterance.onerror = finishUtterance;
 
-    fallbackTtsTimer = setTimeout(finishUtterance, Math.max(2500, Math.min(8000, text.length * 85)));
+    fallbackTtsTimer = setTimeout(finishUtterance, Math.max(2500, text.length * 75));
     if (fallbackTtsTimer && typeof fallbackTtsTimer.unref === 'function') {
       fallbackTtsTimer.unref();
     }
 
     synth.speak(utterance);
     return true;
+  }
+
+  function speakText(text, callbacks) {
+    const opts = callbacks || {};
+    return speakAndListen(text, opts.lang || 'hi-IN', null, opts);
   }
 
   function speakParchi(parchi, callbacks) {
@@ -740,8 +821,10 @@
     ensureMicPermission,
     canFastStartSync,
     releaseMicWarmup,
-    isMicPermissionGranted: () => micPermissionGranted,
+    isMicGranted: () => micGranted,
+    isMicPermissionGranted: () => micGranted,
     getCachedPermissionState: () => cachedPermissionState,
+    speakAndListen,
     startListening,
     stopListening,
     clearAccumulatedTranscript,
@@ -788,10 +871,10 @@
   }
 
   const AUTH_WIZARD_STEPS = {
-    1: { step: 1, field: 'ownerName', label: 'Owner Name', prompt: 'Apna naam boliye' },
-    2: { step: 2, field: 'shopName', label: 'Shop Name', prompt: 'Apni dukaan ka naam boliye' },
-    3: { step: 3, field: 'businessType', label: 'Business Type', prompt: 'Apna kaam chuniye: Sabzi, Kirana, Dairy, ya Mandi' },
-    4: { step: 4, field: 'pin', label: '4-Digit PIN', prompt: '4 digit PIN boliye' }
+    1: { step: 1, field: 'ownerName', label: 'Owner Name', prompt: 'Apna naam boliye', enPrompt: 'Speak your name' },
+    2: { step: 2, field: 'shopName', label: 'Shop Name', prompt: 'Apni dukaan ka naam boliye', enPrompt: 'Speak your shop name' },
+    3: { step: 3, field: 'businessType', label: 'Business Type', prompt: 'Apna kaam chuniye: Sabzi, Kirana, Dairy, ya Mandi', enPrompt: 'Choose business: Vegetable, Kirana, Dairy, or Mandi' },
+    4: { step: 4, field: 'pin', label: '4-Digit PIN', prompt: '4 digit PIN boliye', enPrompt: 'Speak your 4 digit PIN' }
   };
 
   function getAuthWizardPrompt(step) {
@@ -805,19 +888,14 @@
     if (voiceManager && voiceManager.listening) {
       voiceManager.pauseForTTS();
     }
-    const finish = () => {
+    const lang = callbacks && callbacks.lang ? callbacks.lang : 'hi-IN';
+    const promptText = /^en/i.test(lang) ? (q.enPrompt || q.prompt) : q.prompt;
+    return speakAndListen(promptText, lang, () => {
       clearAccumulatedTranscript();
       if (voiceManager) voiceManager.resumeAfterTTS();
       if (callbacks && typeof callbacks.onEnd === 'function') callbacks.onEnd(q);
-    };
-    if (!isSynthesisSupported()) {
-      finish();
-      return false;
-    }
-    return speakText(q.prompt, {
-      onStart: callbacks && callbacks.onStart,
-      onEnd: finish,
-      onError: finish
+    }, {
+      onStart: callbacks && callbacks.onStart
     });
   }
 
