@@ -2024,6 +2024,89 @@ body.is-auth-mode .bm-brand-sub {
   border: 1px solid var(--bm-border);
   border-radius: 0.65rem;
   background: #f8fafc;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bm-saved-shop-card:hover {
+  border-color: var(--bm-green);
+  background: #f0fdf4;
+  box-shadow: 0 4px 12px rgba(27, 94, 32, 0.08);
+}
+
+.bm-pin-shop-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  background: #f8fafc;
+  border: 1.5px solid var(--bm-border);
+  border-radius: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.bm-pin-shop-icon {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.bm-pin-demo-hint {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #166534;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.bm-pin-input-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.bm-pin-code-input {
+  flex: 1;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.35em;
+}
+
+.bm-pin-error-alert {
+  background: #fef2f2 !important;
+  border-color: #ef4444 !important;
+  color: #b91c1c !important;
+  font-weight: 700;
+  margin-top: 0.65rem;
+}
+
+#authBizChoices.is-highlighted {
+  padding: 0.45rem;
+  border-radius: 0.75rem;
+  background: #fef3c7;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+
+#authBizChoices.is-highlighted .auth-biz-chip {
+  border-color: #d97706;
+  background: #ffffff;
+  font-weight: 800;
+}
+
+@keyframes bmShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+.bm-modal-card.is-shaking {
+  animation: bmShake 0.36s ease;
 }
 
 .bm-saved-shop-meta {

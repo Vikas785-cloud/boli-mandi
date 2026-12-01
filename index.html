@@ -653,6 +653,38 @@
     Boli-Mandi — Smart Voice Billing, Category Stock &amp; Digital Khata • 100% Offline Local Storage
   </footer>
 
+  <!-- Saved Shop PIN Verification Modal -->
+  <div id="savedShopPinModal" class="bm-modal-backdrop no-print d-none" role="dialog" aria-modal="true" aria-labelledby="savedPinModalTitle">
+    <div id="savedPinModalCard" class="bm-modal-card">
+      <div class="bm-modal-head">
+        <h3 id="savedPinModalTitle" class="bm-modal-title" data-i18n="saved_pin_modal_title">🔐 Enter 4-Digit PIN</h3>
+        <button id="savedPinModalCloseBtn" type="button" class="bm-modal-close" aria-label="Close">✕</button>
+      </div>
+      <div class="bm-modal-body">
+        <div class="bm-pin-shop-banner">
+          <span id="savedPinShopIcon" class="bm-pin-shop-icon">🏪</span>
+          <div style="flex:1; min-width:0;">
+            <strong id="savedPinShopName" style="display:block; font-size:0.98rem;"></strong>
+            <small id="savedPinOwnerName" style="color:var(--bm-muted); font-size:0.8rem;"></small>
+          </div>
+          <span id="savedPinDemoHint" class="bm-pin-demo-hint d-none" data-i18n="saved_pin_demo_hint">Demo PIN: 1234</span>
+        </div>
+
+        <label for="savedPinInput" class="bm-field-label" data-i18n="saved_pin_input_label">4-Digit PIN (Type or Speak)</label>
+        <div class="bm-pin-input-row">
+          <input id="savedPinInput" type="password" maxlength="4" inputmode="numeric" autocomplete="one-time-code" class="bm-input font-mono-num bm-pin-code-input" placeholder="••••" />
+          <button id="savedPinMicBtn" type="button" class="bm-btn bm-btn-amber bm-btn-sm" aria-label="Speak 4-Digit PIN" data-i18n="saved_pin_mic_btn">🎙️ Speak PIN</button>
+        </div>
+        <div id="savedPinMicStatus" class="d-none" style="font-size:0.78rem; font-weight:700; color:#92400e; margin-top:0.35rem;"></div>
+        <div id="savedPinErrorBox" class="bm-alert bm-pin-error-alert d-none" role="alert"></div>
+      </div>
+      <div class="bm-modal-actions">
+        <button id="savedPinCancelBtn" type="button" class="bm-btn btn-outline-muted" data-i18n="cancel_btn">Cancel</button>
+        <button id="savedPinSubmitBtn" type="button" class="bm-btn btn-bm-green" data-i18n="saved_pin_unlock_btn">🔓 Unlock / Login</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Edit Saved Shop Modal -->
   <div id="editShopModal" class="bm-modal-backdrop no-print d-none" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="bm-modal-card">

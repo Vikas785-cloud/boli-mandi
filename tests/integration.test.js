@@ -1075,8 +1075,17 @@ test('W06: Read-Only Category Stock Board & strict BUSINESS_CONFIG zero cross-co
     delete require.cache[require.resolve('../js/app.js')];
     require('../js/app.js');
 
+    // Startup must always land on Auth/Login screen even if previous active account existed
+    assert.strictEqual(mockElements.get('authScreen').classList.contains('d-none'), false);
+    assert.strictEqual(mockElements.get('workspaceScreen').classList.contains('d-none'), true);
+
     const { BUSINESS_CONFIG, App } = globalThis.BoliMandi;
     assert.ok(BUSINESS_CONFIG && BUSINESS_CONFIG.vegetable && BUSINESS_CONFIG.kirana && BUSINESS_CONFIG.dairy && BUSINESS_CONFIG.mandi);
+
+    // Open Vikas Sabzi Bhandar via Saved Shop card -> enter PIN 1234
+    App.openSavedShopPinModal('demo-veg');
+    mockElements.get('savedPinInput').value = '1234';
+    App.submitSavedShopPin();
 
     // Zero cross-contamination checks across all 4 BUSINESS_CONFIG entries
     const vegText = JSON.stringify(BUSINESS_CONFIG.vegetable).toLowerCase();
@@ -1413,6 +1422,11 @@ test('W10: End-of-Day summary computes All/Udhaar/Paid categories & filters sequ
     delete require.cache[require.resolve('../js/app.js')];
     require('../js/app.js');
 
+    const meeraAcct = Storage.listAccounts().find((a) => a.shopName === 'Meera Veg');
+    globalThis.BoliMandi.App.openSavedShopPinModal(meeraAcct.accountId);
+    mockElements.get('savedPinInput').value = '1234';
+    globalThis.BoliMandi.App.submitSavedShopPin();
+
     // Initial ALL filter shows all 3 sequential bills + Stock Alerts still visible (Apple Finished)
     assert.strictEqual(mockElements.get('eodAllBillsTotal').textContent, '₹3,350');
     assert.strictEqual(mockElements.get('eodUdhaarBillsTotal').textContent, '₹200');
@@ -1474,6 +1488,9 @@ function mountMockAppUi() {
       },
       click: (fakeEvent) => {
         (listeners.click || []).forEach((fn) => fn(fakeEvent || { target: obj }));
+      },
+      triggerInput: () => {
+        (listeners.input || []).forEach((fn) => fn({ target: obj }));
       },
       appendChild: () => {},
       focus: () => { obj.focused = true; },
@@ -1633,6 +1650,9 @@ test('W13: Delete Shop requires explicit two-step confirmation & Switch/Logout s
   const harness = mountMockAppUi();
   try {
     const { mockElements, App } = harness;
+    App.openSavedShopPinModal(acctId);
+    mockElements.get('savedPinInput').value = '2233';
+    App.submitSavedShopPin();
 
     // 1. Test Logout Confirmation Modal: clicking Switch/Logout MUST NOT log out immediately
     mockElements.get('logoutBtn').click();
@@ -2069,6 +2089,176 @@ test('W19: Speech.ensureMicPermission requests getUserMedia once, releases track
   } finally {
     if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
     else delete globalThis.navigator;
+    if (prevWebkit === undefined) delete globalThis.webkitSpeechRecognition;
+    else globalThis.webkitSpeechRecognition = prevWebkit;
+    if (prevSynth === undefined) delete globalThis.speechSynthesis;
+    else globalThis.speechSynthesis = prevSynth;
+    if (prevUtter === undefined) delete globalThis.SpeechSynthesisUtterance;
+    else globalThis.SpeechSynthesisUtterance = prevUtter;
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+  }
+});
+
+test('W20: App startup always lands on Login Screen and Saved Shop card click opens PIN modal to unlock Workspace', () => {
+  resetFresh();
+  // Create custom shop with custom PIN AND leave an active session in localStorage before startup
+  const custom = Storage.signupAccount({ ownerName: 'Ravi', shopName: 'Ravi Milk Bar', businessType: 'dairy', pin: '4321' });
+  Storage.loginDemoAccount('kirana');
+  assert.ok(globalThis.localStorage.getItem('boli_mandi_v2_active_account'));
+
+  const harness = mountMockAppUi();
+  try {
+    const { mockElements } = harness;
+
+    // 1. Startup NEVER auto-logins; always shows Login Screen (#authScreen) with #workspaceScreen hidden
+    assert.strictEqual(mockElements.get('authScreen').classList.contains('d-none'), false);
+    assert.strictEqual(mockElements.get('workspaceScreen').classList.contains('d-none'), true);
+    assert.strictEqual(document.body.classList.contains('is-auth-mode'), true);
+    assert.strictEqual(Storage.getActiveAccount(), null);
+    assert.ok(mockElements.get('savedAccountsList').innerHTML.includes('Ravi Milk Bar'));
+    assert.ok(mockElements.get('savedAccountsList').innerHTML.includes('Sharma Kirana Store'));
+
+    // 2. Clicking a pre-seeded demo shop card opens PIN modal WITH "Demo PIN: 1234" hint
+    mockElements.get('savedAccountsList').click({
+      target: {
+        closest: (sel) => (sel === '.quick-acct-btn' ? { getAttribute: () => 'demo-kirana' } : null)
+      }
+    });
+    assert.strictEqual(mockElements.get('savedShopPinModal').classList.contains('d-none'), false);
+    assert.strictEqual(mockElements.get('savedPinShopName').textContent, 'Sharma Kirana Store');
+    assert.strictEqual(mockElements.get('savedPinDemoHint').classList.contains('d-none'), false);
+    assert.strictEqual(mockElements.get('savedPinInput').focused, true);
+    mockElements.get('savedPinCancelBtn').click();
+    assert.strictEqual(mockElements.get('savedShopPinModal').classList.contains('d-none'), true);
+
+    // 3. Clicking custom shop card anywhere opens PIN modal WITHOUT leaking custom PIN
+    mockElements.get('savedAccountsList').click({
+      target: {
+        closest: (sel) => (sel === '[data-shop-card]' ? { getAttribute: () => custom.account.accountId } : null)
+      }
+    });
+    assert.strictEqual(mockElements.get('savedShopPinModal').classList.contains('d-none'), false);
+    assert.strictEqual(mockElements.get('savedPinShopName').textContent, 'Ravi Milk Bar');
+    assert.strictEqual(mockElements.get('savedPinDemoHint').classList.contains('d-none'), true, 'Custom PIN must never be exposed');
+
+    // 4. Entering wrong 4-digit PIN keeps modal open and displays clear red error without logging in
+    mockElements.get('savedPinInput').value = '9999';
+    mockElements.get('savedPinInput').triggerInput();
+    assert.strictEqual(mockElements.get('savedShopPinModal').classList.contains('d-none'), false);
+    assert.strictEqual(mockElements.get('savedPinErrorBox').classList.contains('d-none'), false);
+    assert.ok(mockElements.get('savedPinErrorBox').textContent.includes('गलत PIN') || mockElements.get('savedPinErrorBox').textContent.includes('Incorrect PIN'));
+    assert.strictEqual(Storage.getActiveAccount(), null);
+
+    // 5. Entering matching 4-digit PIN auto-submits, closes modal, and opens Main Workspace
+    mockElements.get('savedPinInput').value = '4321';
+    mockElements.get('savedPinInput').triggerInput();
+    assert.strictEqual(mockElements.get('savedShopPinModal').classList.contains('d-none'), true);
+    assert.strictEqual(mockElements.get('workspaceScreen').classList.contains('d-none'), false);
+    assert.strictEqual(Storage.getActiveAccount()?.shopName, 'Ravi Milk Bar');
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test('W21: Step 3 checks all alternatives ("किरण" + "किराना", "डेरी") and stops repeating audio loop after 2 misses', () => {
+  resetFresh();
+  const prevWebkit = globalThis.webkitSpeechRecognition;
+  const prevSynth = globalThis.speechSynthesis;
+  const prevUtter = globalThis.SpeechSynthesisUtterance;
+  let lastCtorInstance = null;
+  let spokenPrompts = [];
+
+  globalThis.webkitSpeechRecognition = class {
+    constructor() { lastCtorInstance = this; }
+    start() { if (this.onstart) this.onstart(); }
+    stop() { if (this.onend) this.onend(); }
+    abort() { if (this.onend) this.onend(); }
+  };
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) { this.text = text; }
+  };
+  globalThis.speechSynthesis = {
+    getVoices: () => [{ lang: 'hi-IN', name: 'Test Hindi' }],
+    cancel: () => {},
+    speak: (u) => {
+      spokenPrompts.push(u.text);
+      if (u.onend) u.onend();
+    }
+  };
+
+  try {
+    delete require.cache[require.resolve('../js/speech.js')];
+    require('../js/speech.js');
+    const harness = mountMockAppUi();
+    try {
+      const { mockElements } = harness;
+      mockElements.get('authMicBtn').click();
+
+      // Advance Steps 1 & 2 to reach Step 3
+      lastCtorInstance.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'Vikas' } }] });
+      lastCtorInstance.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'Vikas Store' } }] });
+      assert.ok(mockElements.get('authStepPill3').classList.contains('is-active'));
+
+      // Check alternatives array where alt 0 is noise and alt 1 is "डेरी" -> resolves dairy & advances to Step 4
+      lastCtorInstance.onresult({
+        resultIndex: 0,
+        results: [{
+          isFinal: true,
+          length: 2,
+          0: { transcript: 'kuch aur' },
+          1: { transcript: 'डेरी' }
+        }]
+      });
+      assert.strictEqual(mockElements.get('authBusinessSelect').value, 'dairy');
+      assert.ok(mockElements.get('authStepPill4').classList.contains('is-active'));
+
+      // Also verify "किरण" + "किराना" alternative matching directly
+      mockElements.get('authWizardSteps').click({
+        target: {
+          closest: (sel) => (sel === '[data-wizard-step]' ? { getAttribute: () => '3' } : null)
+        }
+      });
+      lastCtorInstance.onresult({
+        resultIndex: 0,
+        results: [{
+          isFinal: true,
+          length: 2,
+          0: { transcript: 'किरण' },
+          1: { transcript: 'किराना' }
+        }]
+      });
+      assert.strictEqual(mockElements.get('authBusinessSelect').value, 'kirana');
+      assert.ok(mockElements.get('authStepPill4').classList.contains('is-active'));
+
+      // Reset to Step 3 to verify infinite loop prevention after 2 unmatched voice attempts
+      mockElements.get('authWizardSteps').click({
+        target: {
+          closest: (sel) => (sel === '[data-wizard-step]' ? { getAttribute: () => '3' } : null)
+        }
+      });
+      const promptsBeforeLoop = spokenPrompts.length;
+
+      lastCtorInstance.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'hello' } }] });
+      assert.strictEqual(spokenPrompts.length, promptsBeforeLoop + 1); // 1st miss still prompts once
+
+      lastCtorInstance.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'testing' } }] });
+      assert.strictEqual(spokenPrompts.length, promptsBeforeLoop + 1, 'Must NOT repeat audio prompt after 2 failed Step 3 attempts');
+      assert.strictEqual(mockElements.get('authBizChoices').classList.contains('is-highlighted'), true);
+      assert.strictEqual(mockElements.get('authAlertBox').classList.contains('d-none'), false);
+
+      // Clicking a business choice chip clears highlight & immediately advances to Step 4
+      mockElements.get('authBizChoices').click({
+        target: {
+          closest: (sel) => (sel === '[data-biz-choice]' ? { getAttribute: () => 'Kirana' } : null)
+        }
+      });
+      assert.strictEqual(mockElements.get('authBusinessSelect').value, 'kirana');
+      assert.ok(mockElements.get('authStepPill4').classList.contains('is-active'));
+    } finally {
+      harness.cleanup();
+    }
+  } finally {
     if (prevWebkit === undefined) delete globalThis.webkitSpeechRecognition;
     else globalThis.webkitSpeechRecognition = prevWebkit;
     if (prevSynth === undefined) delete globalThis.speechSynthesis;

@@ -1251,4 +1251,32 @@ test('W16: Comma-free multi-item voice stock update ("tomato 5 kg potato 6 kg") 
   assert.strictEqual(s.items[1].qty, 6);
 });
 
-console.log(`✓ Parser Test Suite: ${passed}/134 tests passed!`);
+test('W17: Step 3 phonetic & STT-mishearing business matching ("dairy", "डेरी", "किराना", "किरण", etc.)', () => {
+  const dairySamples = ['dairy', 'dery', 'diary', 'milk', 'doodh', 'dudh', 'डेयरी', 'डेरी', 'देरी', 'डायरी', 'डैरी', 'दूध', 'दुध', 'मिल्क', 'ग्वाला'];
+  dairySamples.forEach((word) => {
+    assert.strictEqual(Parser.resolveBusinessType(word), 'dairy', `Expected dairy for "${word}"`);
+    const stepRes = Parser.parseAuthWizardStep(3, word);
+    assert.strictEqual(stepRes.ok, true);
+    assert.strictEqual(stepRes.value, 'dairy');
+  });
+
+  const kiranaSamples = ['kirana', 'kiran', 'kirane', 'kiraya', 'kariyana', 'karyana', 'grocery', 'general', 'ration', 'store', 'किराना', 'किरण', 'किराने', 'किराया', 'करियाना', 'करयाना', 'राशन', 'जनरल', 'परचून', 'ग्रोसरी'];
+  kiranaSamples.forEach((word) => {
+    assert.strictEqual(Parser.resolveBusinessType(word), 'kirana', `Expected kirana for "${word}"`);
+    assert.strictEqual(Parser.parseAuthWizardStep(3, word).value, 'kirana');
+  });
+
+  const vegSamples = ['vegetable', 'veggie', 'sabzi', 'sabji', 'subzi', 'phal', 'fruit', 'fruits', 'सब्जी', 'सब्ज़ी', 'सबजी', 'फल', 'भाजी', 'तरकारी', 'वेजिटेबल'];
+  vegSamples.forEach((word) => {
+    assert.strictEqual(Parser.resolveBusinessType(word), 'vegetable', `Expected vegetable for "${word}"`);
+    assert.strictEqual(Parser.parseAuthWizardStep(3, word).value, 'vegetable');
+  });
+
+  const mandiSamples = ['mandi', 'grain', 'anaj', 'anaaj', 'gehu', 'wheat', 'fasal', 'krishi', 'aadhat', 'arhat', 'मंडी', 'मन्डी', 'अनाज', 'गेहूं', 'फसल', 'कृषि', 'आढ़त'];
+  mandiSamples.forEach((word) => {
+    assert.strictEqual(Parser.resolveBusinessType(word), 'mandi', `Expected mandi for "${word}"`);
+    assert.strictEqual(Parser.parseAuthWizardStep(3, word).value, 'mandi');
+  });
+});
+
+console.log(`✓ Parser Test Suite: ${passed}/135 tests passed!`);

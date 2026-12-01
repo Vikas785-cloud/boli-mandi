@@ -2095,6 +2095,39 @@
     nau: '9', nine: '9', '9': '9'
   };
 
+  const BUSINESS_TYPE_MATCHERS = [
+    {
+      type: 'dairy',
+      terms: ['dairy', 'dery', 'diary', 'milk', 'doodh', 'dudh', 'डेयरी', 'डेरी', 'देरी', 'डायरी', 'डैरी', 'दूध', 'दुध', 'मिल्क', 'ग्वाला']
+    },
+    {
+      type: 'kirana',
+      terms: ['kirana', 'kiran', 'kirane', 'kiraya', 'kariyana', 'karyana', 'grocery', 'general', 'ration', 'store', 'parchun', 'provision', 'किराना', 'किरण', 'किराने', 'किराया', 'करियाना', 'करयाना', 'राशन', 'जनरल', 'परचून', 'ग्रोसरी']
+    },
+    {
+      type: 'vegetable',
+      terms: ['vegetable', 'veggie', 'sabzi', 'sabji', 'subzi', 'phal', 'fruits', 'fruit', 'tarkari', 'सब्जी', 'सब्ज़ी', 'सबजी', 'फल', 'भाजी', 'तरकारी', 'वेजिटेबल']
+    },
+    {
+      type: 'mandi',
+      terms: ['mandi', 'grain', 'anaj', 'anaaj', 'gehu', 'wheat', 'fasal', 'krishi', 'aadhat', 'arhat', 'agri', 'agriculture', 'मंडी', 'मन्डी', 'अनाज', 'गेहूं', 'गेहूँ', 'फसल', 'कृषि', 'आढ़त']
+    }
+  ];
+
+  function resolveBusinessType(input) {
+    const candidates = Array.isArray(input) ? input : [input];
+    for (const candidate of candidates) {
+      const norm = String(candidate || '').toLowerCase().trim();
+      if (!norm) continue;
+      for (const group of BUSINESS_TYPE_MATCHERS) {
+        if (group.terms.some((term) => norm.includes(term))) {
+          return group.type;
+        }
+      }
+    }
+    return '';
+  }
+
   function parseAuthWizardStep(step, transcript) {
     const raw = String(transcript || '').trim();
     const cleanedPunct = raw.replace(/[।?!,]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -2132,17 +2165,7 @@
     }
 
     if (step === 3) {
-      let text = cleanedPunct.toLowerCase();
-      text = text
-        .replace(/सब्ज़ी|सब्जी|फल|भाजी/g, ' sabzi ')
-        .replace(/किराना|परचून|जनरल|राशन/g, ' kirana ')
-        .replace(/डेयरी|दूध|मिल्क/g, ' dairy ')
-        .replace(/मंडी|अनाज|कृषि|फसल/g, ' mandi ');
-      let biz = '';
-      if (/\b(?:vegetable|veg|sabzi|sabji|phal|fruit|fruits|tarkari)\b/i.test(text)) biz = 'vegetable';
-      else if (/\b(?:kirana|grocery|general|parchun|provision|ration|store)\b/i.test(text)) biz = 'kirana';
-      else if (/\b(?:dairy|milk|doodh|dudh)\b/i.test(text)) biz = 'dairy';
-      else if (/\b(?:mandi|agri|agriculture|anaj|anaaj|grain|krishi|fasal)\b/i.test(text)) biz = 'mandi';
+      const biz = resolveBusinessType(cleanedPunct);
       return { ok: Boolean(biz), step: 3, field: 'businessType', value: biz };
     }
 
@@ -2456,6 +2479,7 @@
     parseVoiceTrade,
     parseVoiceAuth,
     parseAuthWizardStep,
+    resolveBusinessType,
     parseStockUpdate,
     getCategoryForCommodity,
     findCommodity,

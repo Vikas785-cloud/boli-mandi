@@ -402,6 +402,32 @@
     };
   }
 
+  function verifyAndLoginAccountById(accountId, pin) {
+    const targetId = String(accountId || '').trim();
+    const cleanPin = String(pin || '').trim();
+    if (!targetId) {
+      return { ok: false, error: 'Shop account not found.' };
+    }
+    const accounts = ensureAccountsDir();
+    const match = accounts.find((a) => a.accountId === targetId || a.id === targetId);
+    if (!match) {
+      return { ok: false, error: 'Shop account not found.' };
+    }
+    if (!/^\d{4}$/.test(cleanPin) || match.pin !== cleanPin) {
+      return { ok: false, error: 'Incorrect PIN. Please try again.' };
+    }
+    const store = getStore();
+    store.setItem(ACTIVE_ACCOUNT_KEY, match.accountId);
+    if (match.isDemo) {
+      ensureDemoNamespaceSeeded(match.accountId, match.businessType);
+    }
+    seedDefaultStockIfEmpty(match.accountId, match.businessType);
+    return {
+      ok: true,
+      account: normalizeAccountEntry(match)
+    };
+  }
+
   function loginDemoAccount(businessTypeOrId) {
     const accounts = ensureAccountsDir();
     const target = accounts.find(
@@ -1611,6 +1637,7 @@
     updateAccount,
     deleteAccount,
     loginAccount,
+    verifyAndLoginAccountById,
     loginDemoAccount,
     loginOrSignupWizardAccount,
     logoutAccount,

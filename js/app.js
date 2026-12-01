@@ -278,7 +278,21 @@
     eodItemsSoldBody: document.getElementById('eodItemsSoldBody'),
     eodStockAlertsList: document.getElementById('eodStockAlertsList'),
 
-    // Confirmation & Edit Modals
+    // Confirmation, Saved Shop PIN & Edit Modals
+    savedShopPinModal: document.getElementById('savedShopPinModal'),
+    savedPinModalCard: document.getElementById('savedPinModalCard'),
+    savedPinModalTitle: document.getElementById('savedPinModalTitle'),
+    savedPinModalCloseBtn: document.getElementById('savedPinModalCloseBtn'),
+    savedPinShopIcon: document.getElementById('savedPinShopIcon'),
+    savedPinShopName: document.getElementById('savedPinShopName'),
+    savedPinOwnerName: document.getElementById('savedPinOwnerName'),
+    savedPinDemoHint: document.getElementById('savedPinDemoHint'),
+    savedPinInput: document.getElementById('savedPinInput'),
+    savedPinMicBtn: document.getElementById('savedPinMicBtn'),
+    savedPinMicStatus: document.getElementById('savedPinMicStatus'),
+    savedPinErrorBox: document.getElementById('savedPinErrorBox'),
+    savedPinCancelBtn: document.getElementById('savedPinCancelBtn'),
+    savedPinSubmitBtn: document.getElementById('savedPinSubmitBtn'),
     editShopModal: document.getElementById('editShopModal'),
     editModalTitle: document.getElementById('editModalTitle'),
     editModalCloseBtn: document.getElementById('editModalCloseBtn'),
@@ -344,6 +358,7 @@
     authVoiceLang: initialUiLang === 'en' ? 'en-IN' : 'hi-IN',
     loginStep: 1,
     wizardActive: false,
+    step3Attempts: 0,
     wizardData: {
       ownerName: '',
       shopName: '',
@@ -361,6 +376,7 @@
     eodBillFilter: 'ALL',
     editingAccountId: null,
     pendingDeleteAccountId: null,
+    pendingPinAccountId: null,
     logoutModalOpen: false,
     rateConfig: { ...Parser.DEFAULT_RATE_CONFIG },
     awaitingField: null,
@@ -372,6 +388,7 @@
   let voiceMgr = null;
   let authVoiceMgr = null;
   let stockVoiceMgr = null;
+  let pinVoiceMgr = null;
   let liveDebounceTimer = null;
   let liveClockTimer = null;
 
@@ -581,6 +598,13 @@
       logout_modal_title: 'Confirm Logout (लॉगआउट पुष्टि)',
       logout_stay_btn: 'रुकें (Stay Logged In)',
       logout_confirm_btn: '🔄 हाँ, लॉगआउट करें (Yes, Log Out)',
+      saved_pin_modal_title: '🔐 4-अंकीय PIN दर्ज करें',
+      saved_pin_demo_hint: 'डेमो PIN: 1234',
+      saved_pin_input_label: '4-अंकों का PIN (टाइप करें या बोलें)',
+      saved_pin_mic_btn: '🎙️ PIN बोलें',
+      saved_pin_unlock_btn: '🔓 खोलें / लॉगिन',
+      saved_pin_wrong_error: 'गलत PIN। कृपया दोबारा प्रयास करें।',
+      step3_tap_or_speak: 'बोलकर या नीचे बटन दबाकर अपना काम चुनें',
       file_tip_banner: '💡 सुझाव: http://localhost:3000 (या HTTPS) पर खोलें ताकि ब्राउज़र माइक्रोफ़ोन अनुमति को हमेशा याद रखे।'
     },
     en: {
@@ -784,6 +808,13 @@
       logout_modal_title: 'Confirm Logout (लॉगआउट पुष्टि)',
       logout_stay_btn: 'Stay Logged In (रुकें)',
       logout_confirm_btn: '🔄 Yes, Log Out (लॉगआउट करें)',
+      saved_pin_modal_title: '🔐 Enter 4-Digit PIN',
+      saved_pin_demo_hint: 'Demo PIN: 1234',
+      saved_pin_input_label: '4-Digit PIN (Type or Speak)',
+      saved_pin_mic_btn: '🎙️ Speak PIN',
+      saved_pin_unlock_btn: '🔓 Unlock / Login',
+      saved_pin_wrong_error: 'Incorrect PIN. Please try again.',
+      step3_tap_or_speak: 'Tap or speak your business type',
       file_tip_banner: 'Open http://localhost:3000 so Chrome saves microphone permission permanently.'
     }
   };
@@ -826,7 +857,12 @@
         [el.deleteConfirmBtn, 'delete_confirm_btn'],
         [el.logoutModalTitle, 'logout_modal_title'],
         [el.logoutStayBtn, 'logout_stay_btn'],
-        [el.logoutConfirmBtn, 'logout_confirm_btn']
+        [el.logoutConfirmBtn, 'logout_confirm_btn'],
+        [el.savedPinModalTitle, 'saved_pin_modal_title'],
+        [el.savedPinDemoHint, 'saved_pin_demo_hint'],
+        [el.savedPinMicBtn, 'saved_pin_mic_btn'],
+        [el.savedPinCancelBtn, 'cancel_btn'],
+        [el.savedPinSubmitBtn, 'saved_pin_unlock_btn']
       ];
       directMap.forEach(([node, key]) => {
         if (node) node.textContent = t(key);
@@ -868,6 +904,7 @@
     voiceMgr?.setLanguage(voiceLang);
     authVoiceMgr?.setLanguage(voiceLang);
     stockVoiceMgr?.setLanguage(voiceLang);
+    pinVoiceMgr?.setLanguage(voiceLang);
 
     applyTranslations();
     refreshOpenModalMessages();
@@ -1030,11 +1067,13 @@
     }
     if (el.authBizChoices) {
       el.authBizChoices.classList.toggle('d-none', step !== 3);
+      el.authBizChoices.classList.toggle('is-highlighted', step === 3 && state.step3Attempts >= 2);
     }
   }
 
   function resetAuthWizard(speakFirstQuestion) {
     state.loginStep = 1;
+    state.step3Attempts = 0;
     state.wizardActive = Boolean(speakFirstQuestion);
     state.wizardData = { ownerName: '', shopName: '', businessType: 'vegetable', businessTypeSelected: false, pin: '' };
     if (el.authOwnerInput) el.authOwnerInput.value = '';
@@ -1043,20 +1082,47 @@
     if (el.authPinInput) el.authPinInput.value = '';
     if (el.authVoiceInput) el.authVoiceInput.value = '';
     if (el.authAlertBox) el.authAlertBox.classList.add('d-none');
+    el.authBizChoices?.classList.remove('is-highlighted');
     updateAuthWizardUI();
     if (speakFirstQuestion && Speech.speakAuthWizardStep) {
       Speech.speakAuthWizardStep(1, authVoiceMgr, { lang: state.authVoiceLang });
     }
   }
 
-  function handleAuthWizardStepAnswer(transcript) {
+  function handleAuthWizardStepAnswer(transcript, alternatives) {
     const clean = String(transcript || '').trim();
-    if (!clean) return { ok: false };
+    const altList = Array.isArray(alternatives) ? alternatives : [];
+    const candidates = [clean, ...altList]
+      .map((s) => String(s || '').trim())
+      .filter((s, idx, arr) => s && !isAuthPromptEcho(s) && arr.indexOf(s) === idx);
+    if (!candidates.length) return { ok: false };
 
     const step = state.loginStep || 1;
-    const parsed = Parser.parseAuthWizardStep(step, clean);
+    let parsed = Parser.parseAuthWizardStep(step, candidates[0]);
+    if (!parsed.ok && candidates.length > 1) {
+      for (let i = 1; i < candidates.length; i++) {
+        const tryParsed = Parser.parseAuthWizardStep(step, candidates[i]);
+        if (tryParsed.ok) {
+          parsed = tryParsed;
+          break;
+        }
+      }
+    }
 
     if (!parsed.ok) {
+      if (step === 3) {
+        state.step3Attempts = (state.step3Attempts || 0) + 1;
+        if (state.step3Attempts >= 2) {
+          el.authBizChoices?.classList.remove('d-none');
+          el.authBizChoices?.classList.add('is-highlighted');
+          if (el.authAlertBox) {
+            el.authAlertBox.classList.remove('d-none');
+            el.authAlertBox.textContent = `⚠️ ${t('step3_tap_or_speak')}`;
+          }
+          // Stop repeating audio prompt after 2 failed voice attempts to avoid infinite loop
+          return { ok: false, stoppedLoop: true };
+        }
+      }
       if (el.authAlertBox) {
         el.authAlertBox.classList.remove('d-none');
         el.authAlertBox.textContent = `⚠️ Step ${step}: ${getActiveWizardPromptText(step)}`;
@@ -1089,6 +1155,8 @@
         flashElement(el.authShopInput);
       }
     } else if (step === 3) {
+      state.step3Attempts = 0;
+      el.authBizChoices?.classList.remove('is-highlighted');
       state.wizardData.businessType = parsed.value;
       state.wizardData.businessTypeSelected = true;
       if (el.authBusinessSelect) {
@@ -1108,6 +1176,9 @@
 
     if (step < 4) {
       state.loginStep = step + 1;
+      if (state.loginStep === 3) {
+        state.step3Attempts = 0;
+      }
       updateAuthWizardUI();
       if (state.wizardActive && Speech.speakAuthWizardStep) {
         Speech.speakAuthWizardStep(state.loginStep, authVoiceMgr, {
@@ -1175,6 +1246,73 @@
         `;
       })
       .join('');
+  }
+
+  const DEMO_DEFAULT_SHOP_IDS = new Set(['demo-veg', 'demo-kirana', 'demo-dairy', 'demo-mandi']);
+
+  function openSavedShopPinModal(accountId) {
+    const acct = Storage.listAccounts().find((a) => a.accountId === accountId || a.id === accountId);
+    if (!acct) return false;
+    state.pendingPinAccountId = acct.accountId;
+    const cfg = BUSINESS_CONFIG[acct.businessType] || BUSINESS_CONFIG.mandi;
+    if (el.savedPinShopIcon) el.savedPinShopIcon.textContent = cfg.icon || '🏪';
+    if (el.savedPinShopName) el.savedPinShopName.textContent = acct.shopName || '';
+    if (el.savedPinOwnerName) el.savedPinOwnerName.textContent = `${acct.ownerName || ''} • ${cfg.label}`;
+
+    const isDefaultDemo = Boolean(acct.isDemo && DEMO_DEFAULT_SHOP_IDS.has(acct.accountId));
+    if (el.savedPinDemoHint) {
+      el.savedPinDemoHint.textContent = t('saved_pin_demo_hint');
+      el.savedPinDemoHint.classList.toggle('d-none', !isDefaultDemo);
+    }
+
+    if (el.savedPinInput) el.savedPinInput.value = '';
+    if (el.savedPinErrorBox) {
+      el.savedPinErrorBox.textContent = '';
+      el.savedPinErrorBox.classList.add('d-none');
+    }
+    if (el.savedPinMicStatus) el.savedPinMicStatus.classList.add('d-none');
+    el.savedPinModalCard?.classList.remove('is-shaking');
+    el.savedShopPinModal?.classList.remove('d-none');
+    el.savedPinInput?.focus();
+    return true;
+  }
+
+  function closeSavedShopPinModal() {
+    if (pinVoiceMgr && pinVoiceMgr.listening) {
+      pinVoiceMgr.stop();
+    }
+    state.pendingPinAccountId = null;
+    if (el.savedPinInput) el.savedPinInput.value = '';
+    if (el.savedPinErrorBox) el.savedPinErrorBox.classList.add('d-none');
+    if (el.savedPinMicStatus) el.savedPinMicStatus.classList.add('d-none');
+    el.savedPinModalCard?.classList.remove('is-shaking');
+    el.savedShopPinModal?.classList.add('d-none');
+  }
+
+  function submitSavedShopPin() {
+    if (!state.pendingPinAccountId) return { ok: false, error: 'Shop account not found.' };
+    const enteredPin = String(el.savedPinInput?.value || '').replace(/\D/g, '').slice(0, 4);
+    if (el.savedPinInput) el.savedPinInput.value = enteredPin;
+
+    const res = Storage.verifyAndLoginAccountById(state.pendingPinAccountId, enteredPin);
+    if (res.ok) {
+      closeSavedShopPinModal();
+      enterAccountWorkspace(res.account);
+      return res;
+    }
+
+    if (el.savedPinErrorBox) {
+      el.savedPinErrorBox.classList.remove('d-none');
+      el.savedPinErrorBox.textContent = `⚠️ ${t('saved_pin_wrong_error')}`;
+    }
+    if (el.savedPinModalCard) {
+      el.savedPinModalCard.classList.remove('is-shaking');
+      void el.savedPinModalCard.offsetWidth;
+      el.savedPinModalCard.classList.add('is-shaking');
+    }
+    el.savedPinInput?.focus();
+    el.savedPinInput?.select?.();
+    return res;
   }
 
   function openEditShopModal(accountId) {
@@ -2271,18 +2409,61 @@
             : t('auth_mic_idle');
         }
       },
-      onResult: ({ transcript, latestFinalChunk, isFinal }) => {
-        const displayChunk = (latestFinalChunk || transcript || '').trim();
-        if (!displayChunk || isAuthPromptEcho(displayChunk)) return;
+      onResult: ({ transcript, latestFinalChunk, isFinal, alternatives }) => {
+        const altList = Array.isArray(alternatives) ? alternatives : [];
+        const rawDisplay = (latestFinalChunk || altList[0] || transcript || '').trim();
+        const nonEchoAlts = altList.filter((a) => !isAuthPromptEcho(a));
+        const displayChunk = (!isAuthPromptEcho(rawDisplay) ? rawDisplay : nonEchoAlts[0] || '').trim();
+        if (!displayChunk) return;
         if (el.authVoiceInput) el.authVoiceInput.value = displayChunk;
         if (isFinal) {
-          handleAuthWizardStepAnswer(displayChunk);
+          handleAuthWizardStepAnswer(displayChunk, nonEchoAlts);
         }
       },
       onError: (errMsg) => {
         if (el.authAlertBox) {
           el.authAlertBox.classList.remove('d-none');
           el.authAlertBox.textContent = `⚠️ ${errMsg}`;
+        }
+      }
+    });
+
+    pinVoiceMgr = new Speech.VoiceManager({
+      lang: state.authVoiceLang,
+      continuous: false,
+      onStateChange: (listening) => {
+        if (el.savedPinMicStatus) {
+          el.savedPinMicStatus.classList.toggle('d-none', !listening);
+          if (listening) {
+            el.savedPinMicStatus.textContent = state.uiLang === 'en'
+              ? '🔴 Listening — Speak your 4-digit PIN...'
+              : '🔴 सुन रहा हूँ — अपना 4-अंकों का PIN बोलें...';
+          }
+        }
+      },
+      onResult: ({ transcript, latestFinalChunk, isFinal, alternatives }) => {
+        const candidates = [latestFinalChunk, ...(Array.isArray(alternatives) ? alternatives : []), transcript].filter(Boolean);
+        let extracted = '';
+        for (const cand of candidates) {
+          const parsed = Parser.parseAuthWizardStep(4, cand);
+          if (parsed.ok) {
+            extracted = parsed.value;
+            break;
+          }
+        }
+        if (extracted && el.savedPinInput) {
+          el.savedPinInput.value = extracted;
+          if (pinVoiceMgr && pinVoiceMgr.listening) pinVoiceMgr.stop();
+          submitSavedShopPin();
+        } else if (isFinal && candidates[0] && el.savedPinErrorBox) {
+          el.savedPinErrorBox.classList.remove('d-none');
+          el.savedPinErrorBox.textContent = `⚠️ ${t('saved_pin_wrong_error')}`;
+        }
+      },
+      onError: (errMsg) => {
+        if (el.savedPinErrorBox) {
+          el.savedPinErrorBox.classList.remove('d-none');
+          el.savedPinErrorBox.textContent = `⚠️ ${errMsg}`;
         }
       }
     });
@@ -2437,6 +2618,10 @@
       const pill = e.target.closest('[data-wizard-step]');
       if (!pill) return;
       state.loginStep = Number(pill.getAttribute('data-wizard-step')) || 1;
+      if (state.loginStep === 3) {
+        state.step3Attempts = 0;
+        el.authBizChoices?.classList.remove('is-highlighted');
+      }
       updateAuthWizardUI();
       if (state.wizardActive) {
         Speech.speakAuthWizardStep?.(state.loginStep, authVoiceMgr, {
@@ -2526,20 +2711,61 @@
       }
 
       const openBtn = e.target?.closest?.('.quick-acct-btn');
-      if (!openBtn) return;
-      const acctId = openBtn.getAttribute('data-account-id');
-      const acct = Storage.listAccounts().find((a) => a.accountId === acctId);
-      if (!acct) return;
-      if (acct.isDemo) {
-        const res = Storage.loginDemoAccount(acctId);
-        if (res.ok) enterAccountWorkspace(res.account);
-      } else {
-        if (el.authShopInput) el.authShopInput.value = acct.shopName;
-        if (el.authOwnerInput) el.authOwnerInput.value = acct.ownerName;
-        if (el.authBusinessSelect) el.authBusinessSelect.value = acct.businessType;
-        el.authPinInput?.focus();
-        showToast(`Enter PIN for ${acct.shopName} and click Login Existing`);
+      const cardEl = openBtn || e.target?.closest?.('[data-shop-card]');
+      if (!cardEl) return;
+      const acctId = openBtn
+        ? openBtn.getAttribute('data-account-id')
+        : cardEl.getAttribute('data-shop-card');
+      if (!acctId) return;
+      openSavedShopPinModal(acctId);
+    });
+
+    // Saved Shop PIN Verification Modal Controls
+    el.savedPinModalCloseBtn?.addEventListener('click', closeSavedShopPinModal);
+    el.savedPinCancelBtn?.addEventListener('click', closeSavedShopPinModal);
+    el.savedPinSubmitBtn?.addEventListener('click', submitSavedShopPin);
+    el.savedShopPinModal?.addEventListener('click', (e) => {
+      if (e.target === el.savedShopPinModal) closeSavedShopPinModal();
+    });
+    el.savedPinInput?.addEventListener('input', () => {
+      const cleaned = String(el.savedPinInput.value || '').replace(/\D/g, '').slice(0, 4);
+      if (el.savedPinInput.value !== cleaned) el.savedPinInput.value = cleaned;
+      if (el.savedPinErrorBox) el.savedPinErrorBox.classList.add('d-none');
+      if (cleaned.length === 4) {
+        submitSavedShopPin();
       }
+    });
+    el.savedPinInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitSavedShopPin();
+      }
+    });
+    el.savedPinMicBtn?.addEventListener('click', () => {
+      if (pinVoiceMgr && pinVoiceMgr.listening) {
+        pinVoiceMgr.stop();
+        return;
+      }
+      startMicSafely(pinVoiceMgr, {
+        onUnsupported: () => {
+          if (el.savedPinErrorBox) {
+            el.savedPinErrorBox.classList.remove('d-none');
+            el.savedPinErrorBox.textContent = 'ℹ️ Mic unavailable here — type 4-digit PIN above.';
+          }
+          el.savedPinInput?.focus();
+        },
+        onError: (errMsg) => {
+          if (el.savedPinErrorBox) {
+            el.savedPinErrorBox.classList.remove('d-none');
+            el.savedPinErrorBox.textContent = `⚠️ ${errMsg}`;
+          }
+        },
+        onReady: () => {
+          if (el.savedPinErrorBox) el.savedPinErrorBox.classList.add('d-none');
+          Speech.clearAccumulatedTranscript?.();
+          pinVoiceMgr.start();
+        }
+      });
     });
 
     // Edit Shop Modal Controls
@@ -3038,12 +3264,8 @@
     applyTranslations();
     checkFileProtocolBanner();
 
-    const active = Storage.getActiveAccount();
-    if (active) {
-      enterAccountWorkspace(active);
-    } else {
-      exitToAuthScreen();
-    }
+    // Always render the Login / Welcome Screen first on initial startup (never auto-login)
+    exitToAuthScreen();
   }
 
   BoliMandi.App = {
@@ -3052,6 +3274,9 @@
     applyTranslations,
     TRANSLATIONS,
     renderSavedAccounts,
+    openSavedShopPinModal,
+    closeSavedShopPinModal,
+    submitSavedShopPin,
     openEditShopModal,
     closeEditShopModal,
     handleSaveEditedShop,

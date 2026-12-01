@@ -39,6 +39,7 @@
   const MAX_SILENCE_RESTARTS = 2;
   let silenceCommitTimer = null;
   let pendingInterimText = '';
+  let pendingInterimAlternatives = [];
   const SILENCE_COMMIT_MS = 1300;
 
   function clearSilenceCommitTimer() {
@@ -318,15 +319,23 @@
         let interimText = '';
         let latestFinalChunk = '';
         let gotFinal = false;
+        const latestAlternatives = [];
 
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const result = event.results[i];
-          const text = (
-            (result[0] && result[0].transcript) ||
-            (result[1] && result[1].transcript) ||
-            (result[2] && result[2].transcript) ||
-            ''
-          ).trim();
+          if (!result) continue;
+          const alts = [];
+          const altCount = typeof result.length === 'number' ? result.length : 3;
+          for (let k = 0; k < altCount; k++) {
+            const altText = result[k] && result[k].transcript ? String(result[k].transcript).trim() : '';
+            if (altText && !alts.includes(altText)) {
+              alts.push(altText);
+              if (!latestAlternatives.includes(altText)) {
+                latestAlternatives.push(altText);
+              }
+            }
+          }
+          const text = alts[0] || '';
           if (!text) continue;
           if (result.isFinal) {
             gotFinal = true;
@@ -339,16 +348,18 @@
 
         if (gotFinal) {
           pendingInterimText = '';
+          pendingInterimAlternatives = [];
         } else {
           pendingInterimText = interimText;
+          pendingInterimAlternatives = latestAlternatives.slice();
         }
 
         const combined = (accumulatedFinal + ' ' + interimText).trim();
         if (opts.onInterim) {
-          opts.onInterim(combined, accumulatedFinal, interimText);
+          opts.onInterim(combined, accumulatedFinal, interimText, latestAlternatives);
         }
         if (gotFinal && opts.onFinal) {
-          opts.onFinal(accumulatedFinal, latestFinalChunk);
+          opts.onFinal(accumulatedFinal, latestFinalChunk, latestAlternatives);
           return;
         }
 
@@ -357,10 +368,12 @@
           silenceCommitTimer = setTimeout(() => {
             silenceCommitTimer = null;
             const committedChunk = pendingInterimText.trim();
+            const committedAlts = pendingInterimAlternatives.slice();
             if (!committedChunk || pausedForTts) return;
             pendingInterimText = '';
+            pendingInterimAlternatives = [];
             accumulatedFinal = (accumulatedFinal + ' ' + committedChunk).trim();
-            opts.onFinal(accumulatedFinal, committedChunk);
+            opts.onFinal(accumulatedFinal, committedChunk, committedAlts);
           }, SILENCE_COMMIT_MS);
           if (silenceCommitTimer && typeof silenceCommitTimer.unref === 'function') {
             silenceCommitTimer.unref();
@@ -429,10 +442,12 @@
         // Flush any uncommitted interim speech immediately when Chrome closes an utterance cleanly
         if (!pausedForTts && pendingInterimText) {
           const chunk = pendingInterimText.trim();
+          const chunkAlts = pendingInterimAlternatives.slice();
           pendingInterimText = '';
+          pendingInterimAlternatives = [];
           if (chunk) {
             accumulatedFinal = (accumulatedFinal + ' ' + chunk).trim();
-            if (opts.onFinal) opts.onFinal(accumulatedFinal, chunk);
+            if (opts.onFinal) opts.onFinal(accumulatedFinal, chunk, chunkAlts);
           }
         }
 
@@ -478,6 +493,7 @@
     shouldKeepListening = false;
     pausedForTts = false;
     pendingInterimText = '';
+    pendingInterimAlternatives = [];
     clearSilenceCommitTimer();
     if (restartTimer) {
       clearTimeout(restartTimer);
@@ -725,17 +741,18 @@
           this.listening = true;
           if (this.onStateChange) this.onStateChange(true);
         },
-        onInterim: (combined) => {
+        onInterim: (combined, _acc, _inter, alternatives) => {
           if (this.onResult) {
-            this.onResult({ transcript: combined, isFinal: false });
+            this.onResult({ transcript: combined, isFinal: false, alternatives: alternatives || [] });
           }
         },
-        onFinal: (fullTranscript, latestFinalChunk) => {
+        onFinal: (fullTranscript, latestFinalChunk, alternatives) => {
           if (this.onResult) {
             this.onResult({
               transcript: fullTranscript,
               latestFinalChunk,
-              isFinal: true
+              isFinal: true,
+              alternatives: alternatives || []
             });
           }
         },
